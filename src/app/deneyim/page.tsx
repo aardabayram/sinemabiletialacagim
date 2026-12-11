@@ -8,6 +8,6 @@ export const metadata:Metadata={title:"Sinema geceni planla | Sinema Bileti Alac
 
 export default async function Experience(){
   const [cinemas,films]=await Promise.all([fetchCinemas().catch(()=>[]),fetchFilms(null).catch(()=>[])]);
-  const cities=[...new Set(cinemas.map(c=>c.city))].sort(trSort);
+  const cities=listCities(cinemas);
   return <SearchWizard cities={cities} films={films} cinemas={cinemas}/>;
 }
