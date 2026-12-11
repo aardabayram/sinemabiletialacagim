@@ -29,7 +29,7 @@ export async function search(query: SearchQuery, options: { onUpdate?: (result: 
   // 2. Only cinemas that actually screen this film, narrowed to the city
   const allCinemas = await fetchCinemas(session, [matchedFilm.id]);
   const cityLower = cityKey(query.city);
-  const exact = allCinemas.filter(c => cityKey(c.city) === cityLower);
+  const exact = allCinemas.filter(c => cityLower==="istanbul" ? cityKey(c.city).startsWith("istanbul") : cityKey(c.city) === cityLower);
   let cinemas = exact.length || isKnownCity(query.city) || !cityLower ? exact : allCinemas.filter(c => cityKey(c.city).includes(cityLower));
   if (cinemas.length === 0) {
     throw new Error(

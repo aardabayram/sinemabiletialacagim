@@ -54,7 +54,7 @@ export default function SearchForm({ cities, films, cinemas }: Props) {
   const [cinemaIds, setCinemaIds] = useState<string[]>([]);
   const [ticketPreference, setTicketPreference] = useState<TicketPreference>("full");
   const cityCinemas = cinemas.filter(c => cityKey(c.city) === cityKey(city)).sort((a,b) => trSort(a.title,b.title));
-  useEffect(() => { try { const saved = localStorage.getItem("cine-seans-city"); const match = cities.find(c=>cityKey(c)===cityKey(saved)); if (saved && match) setCity(match); } catch {} }, [cities]);
+  useEffect(() => { try { const saved = localStorage.getItem("cine-seans-city"); const match = cities.find(c=>cityKey(c)===cityKey(saved)); if(saved&&match)setCity(match);else if(saved)localStorage.removeItem("cine-seans-city"); } catch {} }, [cities]);
   const [movieId, setMovieId] = useState("");
   const visibleFilms = films.filter(f => f.id === movieId || normalizeText(f.title).includes(normalizeText(filmSearch))).sort((a,b) => trSort(a.title,b.title));
   const nowShowing = visibleFilms.filter((f) => !f.presale);

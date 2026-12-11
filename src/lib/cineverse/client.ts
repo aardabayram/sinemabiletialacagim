@@ -1,5 +1,5 @@
 import * as cheerio from "cheerio";
-import { normalizeText, canonicalCity } from "./filters";
+import { normalizeText, cinemaCity } from "./filters";
 import { cineverseRequest, newSession, CineverseAccessError, type HttpSession } from "./http";
 import type { AudioLanguage, Cinema, Dimension, Film, SessionDate, Showtime, SeatMap, SeatRow, Seat, TicketPrice, TicketPreference, SeatIssue } from "./types";
 
@@ -11,6 +11,8 @@ interface CinemasResponse {
     Slug: string;
     Address: string;
     City: string;
+    SiteGroupName?: string;
+    SiteGroup?: string | {Name?:string;Title?:string};
     CinemaBranchNo: string;
     VistaCinemaId: string;
     Latitude: string;
@@ -40,7 +42,7 @@ export async function fetchCinemas(
     title: c.Title,
     slug: c.Slug,
     address: c.Address,
-    city: canonicalCity(c.City),
+    city: cinemaCity(c.City,c.Address,c.Title,c.SiteGroupName ?? (typeof c.SiteGroup==="string"?c.SiteGroup:c.SiteGroup?.Name??c.SiteGroup?.Title)),
     cinemaBranchNo: c.CinemaBranchNo,
     vistaCinemaId: c.VistaCinemaId,
     latitude: c.Latitude,

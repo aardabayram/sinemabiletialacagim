@@ -46,7 +46,7 @@ export default function SearchWizard({cities,films,cinemas}:{cities:string[],fil
   const [result,setResult]=useState<SearchResult|null>(null),[error,setError]=useState("");
   const active=useRef<AbortController|null>(null);
   const heading=useRef<HTMLHeadingElement>(null);
-  useEffect(()=>{try{const saved=localStorage.getItem("cine-seans-city");const match=cities.find(c=>cityKey(c)===cityKey(saved));if(saved&&match)setCity(match);}catch{}},[cities]);
+  useEffect(()=>{try{const saved=localStorage.getItem("cine-seans-city");const match=cities.find(c=>cityKey(c)===cityKey(saved));if(saved&&match)setCity(match);else if(saved)localStorage.removeItem("cine-seans-city");}catch{}},[cities]);
   useEffect(()=>{heading.current?.focus({preventScroll:true});},[step]);
   const cityList=cities.filter(c=>normalizeText(c).includes(normalizeText(cityQuery))).sort(trSort);
   const filmList=films.filter(f=>normalizeText(f.title).includes(normalizeText(filmQuery))).sort((a,b)=>Number(a.presale)-Number(b.presale)||trSort(a.title,b.title));
