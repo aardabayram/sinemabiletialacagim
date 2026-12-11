@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { dateRange, normalizeText, todayInTurkey, trSort } from "@/lib/cineverse/filters";
-import type { Cinema, Film, FormatCombo, SearchResult, RowRegion, SeatSide, TicketPreference, Orientation } from "@/lib/cineverse/types";
+import type { Cinema, Film, FormatCombo, SearchResult, RowRegion, SeatSide, TicketPreference } from "@/lib/cineverse/types";
 import ResultList from "./ResultList";
 
 interface Props {
@@ -52,7 +52,6 @@ export default function SearchForm({ cities, films, cinemas }: Props) {
   const [filmSearch, setFilmSearch] = useState("");
   const [cinemaIds, setCinemaIds] = useState<string[]>([]);
   const [ticketPreference, setTicketPreference] = useState<TicketPreference>("full");
-  const [orientation, setOrientation] = useState<Orientation>("bottom");
   const cityCinemas = cinemas.filter(c => normalizeText(c.city) === normalizeText(city)).sort((a,b) => trSort(a.title,b.title));
   useEffect(() => { try { const saved = localStorage.getItem("cine-seans-city"); if (saved && cities.includes(saved)) setCity(saved); } catch {} }, [cities]);
   const [movieId, setMovieId] = useState("");
@@ -100,7 +99,7 @@ export default function SearchForm({ cities, films, cinemas }: Props) {
           dates: dateRange(firstDay, lastDay),
           cinemaIds,
           ticketPreference,
-          orientation,
+          orientation: "bottom",
           timeRangeStart: timeStart,
           timeRangeEnd: timeEnd,
           partySize,
@@ -209,7 +208,6 @@ export default function SearchForm({ cities, films, cinemas }: Props) {
         <div className="field"><span>Sinema seçimi (boşsa tümü)</span><div className="pills">{cityCinemas.map(c => <button type="button" key={c.id} className={`pill ${cinemaIds.includes(c.id) ? "active" : ""}`} onClick={() => setCinemaIds(cur => toggle(cur,c.id))}>{c.title}</button>)}</div></div>
         <div className="row">
           <label><span>Bilet türü</span><select value={ticketPreference} onChange={e => setTicketPreference(e.target.value as TicketPreference)}><option value="full">Tam</option><option value="student">Öğrenci (uygunsan)</option><option value="cinema-day">Sinema Günü</option><option value="any">En ucuz genel bilet</option></select></label>
-          <label><span>Perde yönü (site planında)</span><select value={orientation} onChange={e => setOrientation(e.target.value as Orientation)}><option value="bottom">Altta (varsayılan)</option><option value="top">Üstte</option></select></label>
         </div>
         <div className="row">
           <div className="field">

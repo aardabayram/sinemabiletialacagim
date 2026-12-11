@@ -34,6 +34,9 @@ export default function ResultList({ result }: Props) {
   const keyOf = (s: {showtime:Showtime}) => s.showtime.cinemaCode+":"+s.showtime.sessionId;
   const mapped = new Set(result.sessions.map(keyOf));
   const unscanned = (result.matches ?? []).filter(s => !mapped.has(keyOf(s)));
+  const issues = new Map((result.seatIssues ?? []).map(issue => [issue.sessionKey,issue]));
+  const unavailable = unscanned.filter(s => ["insufficient","ticket-unavailable"].includes(issues.get(keyOf(s))?.kind ?? ""));
+  const unresolved = unscanned.filter(s => !unavailable.includes(s));
 
   return (
     <section className="results">
@@ -47,7 +50,8 @@ export default function ResultList({ result }: Props) {
       </header>
       <label className="sort">Sırala <select value={sort} onChange={e => setSort(e.target.value)}><option value="score">Koltuk puanı</option><option value="time">Tarih ve saat</option><option value="free">Uygun koltuk sayısı</option><option value="price">Bilet fiyatı</option><option value="cinema">Sinema adı</option></select></label>
       {result.scanStopped && <p role="status" className="dim">{result.scanStopped}</p>}
-      {unscanned.length > 0 && <p className="dim">{unscanned.length} seansın koltuk haritası alınamadı; bu seanslar önerilere dahil edilmedi.</p>}
+      {unavailable.length > 0 && <p className="dim">{unavailable.length} seansta seçilen bilet türü veya kişi sayısı karşılanamadı.</p>}
+      {unresolved.length > 0 && <p className="dim">{unresolved.length} seansın koltuk durumu doğrulanamadı.</p>}
 
       {withSeats.length === 0 && withoutSeats.length === 0 && unscanned.length === 0 && (
         <div className="empty">Verilen kriterlere uyan seans yok. Saat aralığını genişletmeyi veya tarihi değiştirmeyi deneyin.</div>
@@ -62,9 +66,9 @@ export default function ResultList({ result }: Props) {
         <div className="grid">{withoutSeats.map(s => <SessionCard key={keyOf(s)} s={s} />)}</div>
       </details>}
 
-      {unscanned.length > 0 && <details className="without"><summary>Haritası alınamayan seanslar ({unscanned.length})</summary>
-        <ul>{unscanned.map(s => <li key={keyOf(s)}>{s.cinema.title} · {formatDate(s.showtime.dateStr)} {s.showtime.time} · {formatName(s.showtime)} · <a href={s.bookingUrl} target="_blank" rel="noopener noreferrer">Resmî sitede kontrol et</a></li>)}</ul>
-      </details>}
+      {[{title:"Bilet türü veya kişi sayısı uygun olmayan seanslar",items:unavailable},{title:"Koltuk durumu doğrulanamayan seanslar",items:unresolved}].filter(group=>group.items.length).map(group=><details className="without" key={group.title}><summary>{group.title} ({group.items.length})</summary>
+        <ul>{group.items.map(s => <li key={keyOf(s)}><strong>{s.cinema.title}</strong> · {formatDate(s.showtime.dateStr)} {s.showtime.time} · {formatName(s.showtime)} · <a href={s.bookingUrl} target="_blank" rel="noopener noreferrer">Resmî sitede kontrol et</a>{issues.has(keyOf(s)) && <div className="dim">{issues.get(keyOf(s))?.message}</div>}</li>)}</ul>
+      </details>)}
 
       {result.errors.length > 0 && (
         <details className="errors">

@@ -1,7 +1,7 @@
 import * as cheerio from "cheerio";
 import { normalizeText } from "./filters";
 import { cineverseRequest, newSession, CineverseAccessError, type HttpSession } from "./http";
-import type { AudioLanguage, Cinema, Dimension, Film, SessionDate, Showtime, SeatMap, SeatRow, Seat, TicketPrice, TicketPreference } from "./types";
+import type { AudioLanguage, Cinema, Dimension, Film, SessionDate, Showtime, SeatMap, SeatRow, Seat, TicketPrice, TicketPreference, SeatIssue } from "./types";
 
 interface CinemasResponse {
   SponsorName: string;
@@ -186,6 +186,13 @@ export async function fetchShowtimes(
   return showtimes;
 }
 
+export class SeatQueryError extends Error {
+  constructor(public readonly kind: SeatIssue["kind"], message: string) {
+    super(message);
+    this.name = "SeatQueryError";
+  }
+}
+
 /**
  * Fetch seat map for a session. Needs:
  *  1. GET ticket step page → parse userSessionId + antiforgery token + cheapest TicketTypeCode
@@ -208,7 +215,8 @@ export async function fetchSeatMap(
   if ($page(".ticket-flow-2-option-card").length === 0) {
     throw new Error("sitede bu seans için bilet satışı açık değil");
   }
-  const userSessionId = $page("[data-usersessionid]").first().attr("data-usersessionid")
+  const bookingButton = $page("[data-usersessionid][data-cinemaid][data-sessionid]").first();
+  const userSessionId = bookingButton.attr("data-usersessionid") ?? $page("[data-usersessionid]").first().attr("data-usersessionid")
     ?? extractAttrByRegex(page.body, "data-usersessionid");
   const antiforgery = $page('input[name="__RequestVerificationToken"]').first().attr("value")
     ?? extractAttrByRegex(
@@ -221,29 +229,37 @@ export async function fetchSeatMap(
   session.userSessionId = userSessionId;
   session.antiforgery = antiforgery;
 
-  const tickets: Array<TicketPrice & { code: string }> = [];
+  const tickets: Array<TicketPrice & { code: string; max: number | null; packageQuantity: number }> = [];
   $page(".ticket-flow-2-option-card[data-tc]").each((_, el) => {
     const card = $page(el);
     if (card.attr("data-isconcessionitem") === "true") return;
     const input = card.find("input[data-price]").first();
     const raw = input.attr("data-price");
     const unit = card.attr("data-unit-price");
-    const price = raw ? Number(raw.replace(",", ".")) : unit ? Number(unit) / 100 : NaN;
+    const rawPrice = raw ? Number(raw.replace(",", ".")) : NaN;
+    const price = Number.isFinite(rawPrice) ? rawPrice : unit ? Number(unit) / 100 : NaN;
     const name = card.find(".ticket-flow-2-option-title").first().text().trim() || input.attr("name") || "";
     const code = card.attr("data-tc") ?? "";
     const restricted = ["data-isavailableforloyaltymembersonly","data-isredemptionticket","data-isthirdpartymemberticket"].some(a => card.attr(a) === "true");
-    if (code && name && Number.isFinite(price) && price >= 0) tickets.push({ name, price, code, restricted });
+    const rawMax = card.find("input[data-max]").first().attr("data-max");
+    const max = rawMax !== undefined && rawMax.trim() !== "" && Number.isFinite(Number(rawMax)) ? Number(rawMax) : null;
+    const packageQuantity = Number(card.attr("data-packagequantity") || 1);
+    if (code && name && Number.isFinite(price) && price >= 0) tickets.push({ name, price, code, restricted, max, packageQuantity });
   });
   const candidates = tickets.filter(t => {
-    if (t.restricted) return false;
+    if (t.restricted || t.packageQuantity !== 1) return false;
     const name = normalizeText(t.name);
     if (preference === "student") return /ogrenci/.test(name);
     if (preference === "cinema-day") return /sinema gunu/.test(name);
-    if (preference === "full") return /tam/.test(name);
+    if (preference === "full") return /\b(tam|yetiskin|adult|full|standart|standard)\b/.test(name) && !/ogrenci|engelli|cocuk|65 yas|sinema gunu/.test(name);
     return !/ogrenci|engelli|cocuk|65 yas/.test(name);
   }).sort((a,b) => a.price-b.price);
-  const ticket = candidates[0];
-  if (!ticket) throw new Error("Seçilen bilet türü bulunamadı.");
+  const ticket = candidates.find(t => t.max === null || t.max >= partySize);
+  if (!ticket) {
+    if (candidates.length) throw new SeatQueryError("insufficient", `Seçilen bilet türünde ${partySize} kişilik bilet adedi sunulmuyor.`);
+    const names = [...new Set(tickets.filter(t=>!t.restricted && t.packageQuantity === 1).map(t=>t.name))];
+    throw new SeatQueryError("ticket-unavailable", `Seçilen bilet türü sunulmuyor.${names.length ? " Mevcut türler: "+names.join(", ") : ""}`);
+  }
   const bestTc = ticket.code;
   try {
     const addRes = await cineverseRequest(session, "/Ticketing/AddTicketWithConcession", {
@@ -273,7 +289,9 @@ export async function fetchSeatMap(
       throw new Error("AddTicket returned non-JSON (likely redirect to login)");
     }
     if (String(addJson.Result) !== "0") {
-      throw new Error(`AddTicket Result=${addJson.Result}: ${addJson.ErrorDescription ?? ""}`);
+      if (String(addJson.Result) === "8") throw new SeatQueryError("insufficient", `Site, seçilen türde ${partySize} kişilik bilet veremedi. Bu durum salonun tamamen dolu olduğunu göstermez.`);
+      if (String(addJson.Result) === "1") throw new SeatQueryError("temporary", "Biletleme isteği site tarafından reddedildi. Koltuk durumu doğrulanamadı. Resmî siteden kontrol edilebilir.");
+      throw new SeatQueryError("unknown", `Biletleme yanıtı (${String(addJson.Result)}): ${addJson.ErrorDescription ?? "Koltuk durumu doğrulanamadı."}`);
     }
 
     const bookingBody = new URLSearchParams();

@@ -121,6 +121,12 @@ export interface SearchResultSession extends SessionMatch {
   suggestedGroups: SeatGroup[];
 }
 
+export interface SeatIssue {
+  sessionKey: string;
+  kind: "ticket-unavailable" | "insufficient" | "temporary" | "unknown";
+  message: string;
+}
+
 export interface SearchResult {
   movieId: string;
   movieTitle: string;
@@ -129,6 +135,7 @@ export interface SearchResult {
   errors: Array<{ where: string; message: string }>;
   matchedSessions?: number;
   matches?: SessionMatch[];
+  seatIssues?: SeatIssue[];
   attemptedSessions?: number;
   scanStopped?: string;
 }

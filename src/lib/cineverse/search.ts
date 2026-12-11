@@ -1,4 +1,4 @@
-import { fetchCinemas, fetchFilms, fetchSessionDates, fetchShowtimes, fetchSeatMap } from "./client";
+import { fetchCinemas, fetchFilms, fetchSessionDates, fetchShowtimes, fetchSeatMap, SeatQueryError } from "./client";
 import { newSession, CineverseAccessError } from "./http";
 import { normalizeText, shiftDate, timeMatches, trSort } from "./filters";
 import { findAdjacentGroups, filterGroups, rankGroups } from "./seatFinder";
@@ -92,7 +92,7 @@ export async function search(query: SearchQuery, options: { onUpdate?: (result: 
   const matches = candidates.map(({cinema,st}) => ({cinema,showtime:st,bookingUrl:BASE_URL+st.bookingHref}));
   const state: SearchResult = {
     movieId: matchedFilm.id, movieTitle: matchedFilm.title || matchedFilm.id, partySize:query.partySize,
-    sessions: resultSessions, errors, matches, matchedSessions: matches.length, attemptedSessions:0
+    sessions: resultSessions, errors, matches, matchedSessions: matches.length, attemptedSessions:0, seatIssues:[]
   };
   const publish = () => options.onUpdate?.(state);
   publish();
@@ -113,10 +113,11 @@ export async function search(query: SearchQuery, options: { onUpdate?: (result: 
           bookingUrl: BASE_URL + st.bookingHref,
         });
       } catch (e) {
-        errors.push({
-          where: `seats@${cinema.title}/${st.showtimeKey}`,
-          message: String(e),
-        });
+        if (e instanceof SeatQueryError) {
+          state.seatIssues!.push({sessionKey:st.cinemaCode+":"+st.sessionId,kind:e.kind,message:e.message});
+        } else {
+          errors.push({ where: `seats@${cinema.title}/${st.showtimeKey}`, message: e instanceof Error ? e.message : String(e) });
+        }
         if (e instanceof CineverseAccessError) { state.scanStopped = e.message + " Tarama durduruldu."; break; }
       } finally {
         publish();

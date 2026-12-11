@@ -36,3 +36,36 @@ test("all matching sessions are read once, without a second seat request after e
     assert.equal(result.errors.length,0);
   } finally { globalThis.fetch=original; }
 });
+
+import {fetchSeatMap,SeatQueryError} from "../src/lib/cineverse/client";
+test("ticket choice excludes package products and honours explicit ticket quantity",async()=>{
+  const original=globalThis.fetch;
+  let added=0;
+  globalThis.fetch=async(input,init)=>{
+    const path=new URL(String(input)).pathname;
+    if(path.startsWith("/biletleme/"))return new Response(ticketHtml.replace("TAM</span>","TAM</span><input data-max='1'>"));
+    if(path==="/Ticketing/AddTicketWithConcession"){added++;return Response.json({Result:0});}
+    throw new Error("Unexpected path "+path);
+  };
+  try{
+    await assert.rejects(fetchSeatMap("1","1",undefined,2,"full"),(e:unknown)=>e instanceof SeatQueryError&&e.kind==="insufficient");
+    assert.equal(added,0);
+  }finally{globalThis.fetch=original;}
+});
+test("explicit insufficient-quantity and temporary errors remain distinct",async()=>{
+  const original=globalThis.fetch;
+  let resultCode=8, adds=0;
+  globalThis.fetch=async(input)=>{
+    const path=new URL(String(input)).pathname;
+    if(path.startsWith("/biletleme/"))return new Response(ticketHtml);
+    if(path==="/Ticketing/AddTicketWithConcession"){adds++;return Response.json({Result:resultCode});}
+    if(path==="/")return new Response("home");
+    throw new Error("Unexpected path "+path);
+  };
+  try{
+    await assert.rejects(fetchSeatMap("1","1",undefined,2,"full"),(e:unknown)=>e instanceof SeatQueryError&&e.kind==="insufficient");
+    resultCode=1;
+    await assert.rejects(fetchSeatMap("1","1",undefined,2,"full"),(e:unknown)=>e instanceof SeatQueryError&&e.kind==="temporary");
+    assert.equal(adds,2);
+  }finally{globalThis.fetch=original;}
+});
