@@ -8,7 +8,7 @@ import {
 import { z } from "zod";
 import { search } from "../lib/cineverse/search";
 import { fetchCinemas } from "../lib/cineverse/client";
-import { trSort } from "../lib/cineverse/filters";
+import { trSort, listCities, cityKey } from "../lib/cineverse/filters";
 import { HALL_OPTIONS, hallLabels, type HallType } from "../lib/cineverse/hallTypes";
 import type { RowRegion } from "../lib/cineverse/types";
 
@@ -159,10 +159,10 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   if (name === "list_cities") {
     ListCitiesInput.parse(args);
     const cinemas = await fetchCinemas();
-    const cities = [...new Set(cinemas.map((c) => c.city))].sort(trSort);
+    const cities = listCities(cinemas);
     const grouped = cities.map((city) => ({
       city,
-      cinemas: cinemas.filter((c) => c.city === city).map((c) => c.title).sort(trSort),
+      cinemas: cinemas.filter((c) => cityKey(c.city) === cityKey(city)).map((c) => c.title).sort(trSort),
     }));
     return {
       content: [{ type: "text", text: JSON.stringify(grouped, null, 2) }],

@@ -1,5 +1,5 @@
 import * as cheerio from "cheerio";
-import { normalizeText } from "./filters";
+import { normalizeText, canonicalCity } from "./filters";
 import { cineverseRequest, newSession, CineverseAccessError, type HttpSession } from "./http";
 import type { AudioLanguage, Cinema, Dimension, Film, SessionDate, Showtime, SeatMap, SeatRow, Seat, TicketPrice, TicketPreference, SeatIssue } from "./types";
 
@@ -40,7 +40,7 @@ export async function fetchCinemas(
     title: c.Title,
     slug: c.Slug,
     address: c.Address,
-    city: c.City,
+    city: canonicalCity(c.City),
     cinemaBranchNo: c.CinemaBranchNo,
     vistaCinemaId: c.VistaCinemaId,
     latitude: c.Latitude,
@@ -68,31 +68,30 @@ export async function fetchFilms(
   if (res.status !== 200) {
     throw new Error(`films failed: HTTP ${res.status}`);
   }
-  const $ = cheerio.load(res.body);
+  return parseFilms(res.body);
+}
+
+export function parseFilms(html:string):Film[] {
+  const $ = cheerio.load(html);
   const films = new Map<string, Film>();
-  $('[id^="film-"]').each((_, el) => {
+  $('[id^="film-"], .movie-item-card[data-id]').each((_, el) => {
     const $el = $(el);
-    const id = $el.attr("id")?.replace("film-", "") ?? "";
-    if (!id || films.has(id)) return;
+    const id = ($el.attr("data-id") || $el.attr("id")?.replace(/^film-/, "") || "").trim();
+    if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id) && !$el.is('[id^="film-"]')) return;
+    if (!id) return;
     const title = $el.find(".ticket-flow-card-movie-title, .movie-title, h2, h3, h4").first().text().trim()
       || $el.attr("data-film-name")
       || $el.find("[data-film-name]").attr("data-film-name")
       || slugToTitle($el.attr("data-slug") ?? "")
       || "";
-    let posterUrl: string | undefined;
-    const posterCandidates = [
-      $el.attr("data-poster"), $el.attr("data-poster-url"), $el.attr("data-image"),
-      ...$el.find("img, [data-src], [data-background-image]").toArray().flatMap(img => {
-        const node = $(img);
-        return [node.attr("data-src"),node.attr("src"),node.attr("data-background-image")];
-      })
-    ];
-    for (const value of posterCandidates) {
-      if (!value) continue;
-      try {
-        const u = new URL(value,"https://www.paribucineverse.com");
-        if (u.protocol === "https:" && /(?:^|\.)(?:marsgate\.tr|paribucineverse\.com)$/.test(u.hostname) && /\/poster\/|\/posters\/|\/afis\//i.test(u.pathname)) {posterUrl=u.href;break;}
-      } catch {}
+    const posterUrl = extractPoster($el, $);
+    const previous = films.get(id);
+    if (previous) {
+      if (!previous.posterUrl && posterUrl) previous.posterUrl = posterUrl;
+      if (!previous.title && title) previous.title = title;
+      if (!previous.releaseDate) previous.releaseDate = $el.find(".vision-date").first().text().trim();
+      if (!previous.formats.length) previous.formats = ($el.attr("data-movie-format") ?? "").split(",").map(f=>f.trim()).filter(Boolean);
+      return;
     }
     films.set(id, {
       posterUrl,
@@ -104,6 +103,32 @@ export async function fetchFilms(
     });
   });
   return [...films.values()];
+}
+
+function extractPoster(el: ReturnType<cheerio.CheerioAPI>, $: cheerio.CheerioAPI):string|undefined {
+  const candidates:Array<{value:string,explicit:boolean}>=[];
+  const add=(value:string|undefined,explicit=false)=>{if(value)candidates.push({value,explicit});};
+  const collect=(node:ReturnType<cheerio.CheerioAPI>)=>{
+    const cls=node.attr("class")??"";
+    const semantic=/poster|afis|afiş|movie[-_ ]?(?:img|image)/i.test(cls);
+    for(const key of ["data-poster","data-poster-url","data-poster-image","data-image","data-image-url"])add(node.attr(key),key.includes("poster")||semantic);
+    for(const key of ["data-src","data-lazy-src","data-original","src","data-background-image","data-bg","data-background"])add(node.attr(key),semantic);
+    for(const key of ["srcset","data-srcset"]) {
+      for(const item of (node.attr(key)??"").split(","))add(item.trim().split(/\s+/)[0],semantic);
+    }
+    for(const m of (node.attr("style")??"").matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/gi))add(m[1],semantic);
+  };
+  collect(el);
+  el.find("img, source, [style], [data-src], [data-lazy-src], [data-background-image], [data-bg], [data-poster], [data-poster-url], [data-image]").each((_,node)=>collect($(node)));
+  for(const {value,explicit} of candidates){
+    try{
+      const u=new URL(value.replace(/^url\(\s*["']?|["']?\s*\)$/g,""),"https://www.paribucineverse.com");
+      if(u.protocol!=="https:"||!/(?:^|\.)(?:marsgate\.tr|paribucineverse\.com)$/i.test(u.hostname))continue;
+      if(/placeholder|no[-_]?image|default[-_]?poster|\/assets\/.*(?:icon|logo)/i.test(u.pathname))continue;
+      if(/\/(?:poster|posters|afis|afiş)\//i.test(decodeURIComponent(u.pathname))||(explicit&&/\.(?:jpe?g|png|webp|avif)(?:$)/i.test(u.pathname)))return u.href;
+    }catch{}
+  }
+  return undefined;
 }
 
 function slugToTitle(slug: string): string {

@@ -1,5 +1,5 @@
 import SearchForm from "@/components/SearchForm";
-import { trSort } from "@/lib/cineverse/filters";
+import { listCities } from "@/lib/cineverse/filters";
 import { fetchCinemas, fetchFilms } from "@/lib/cineverse/client";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +9,7 @@ export default async function Home() {
     fetchCinemas().catch(() => []),
     fetchFilms(null).catch(() => []),
   ]);
-  const cities = [...new Set(cinemas.map((c) => c.city))].sort(trSort);
+  const cities = listCities(cinemas);
   return (
     <main className="page">
       <header className="hero">

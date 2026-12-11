@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { dateRange, normalizeText, todayInTurkey, trSort } from "@/lib/cineverse/filters";
+import { dateRange, normalizeText, todayInTurkey, trSort, cityKey } from "@/lib/cineverse/filters";
 import type { Cinema, Film, FormatCombo, SearchResult, RowRegion, SeatSide, TicketPreference } from "@/lib/cineverse/types";
 import ResultList from "./ResultList";
 import { HALL_OPTIONS, type HallType } from "@/lib/cineverse/hallTypes";
@@ -53,8 +53,8 @@ export default function SearchForm({ cities, films, cinemas }: Props) {
   const [filmSearch, setFilmSearch] = useState("");
   const [cinemaIds, setCinemaIds] = useState<string[]>([]);
   const [ticketPreference, setTicketPreference] = useState<TicketPreference>("full");
-  const cityCinemas = cinemas.filter(c => normalizeText(c.city) === normalizeText(city)).sort((a,b) => trSort(a.title,b.title));
-  useEffect(() => { try { const saved = localStorage.getItem("cine-seans-city"); if (saved && cities.includes(saved)) setCity(saved); } catch {} }, [cities]);
+  const cityCinemas = cinemas.filter(c => cityKey(c.city) === cityKey(city)).sort((a,b) => trSort(a.title,b.title));
+  useEffect(() => { try { const saved = localStorage.getItem("cine-seans-city"); const match = cities.find(c=>cityKey(c)===cityKey(saved)); if (saved && match) setCity(match); } catch {} }, [cities]);
   const [movieId, setMovieId] = useState("");
   const visibleFilms = films.filter(f => f.id === movieId || normalizeText(f.title).includes(normalizeText(filmSearch))).sort((a,b) => trSort(a.title,b.title));
   const nowShowing = visibleFilms.filter((f) => !f.presale);

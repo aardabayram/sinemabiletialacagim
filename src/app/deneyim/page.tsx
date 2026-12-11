@@ -1,6 +1,6 @@
 import type {Metadata} from "next";
 import {fetchCinemas,fetchFilms} from "@/lib/cineverse/client";
-import {trSort} from "@/lib/cineverse/filters";
+import { listCities } from "@/lib/cineverse/filters";
 import SearchWizard from "@/components/SearchWizard";
 
 export const dynamic = "force-dynamic";

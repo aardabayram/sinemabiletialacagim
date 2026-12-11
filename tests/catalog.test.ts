@@ -1,0 +1,16 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {canonicalCity,listCities} from "../src/lib/cineverse/filters";
+import {parseFilms} from "../src/lib/cineverse/client";
+test("normalize only cities present in source",()=>{
+  assert.deepEqual(listCities([{city:" İSTANBUL (Avrupa) "},{city:"Istanbul Anadolu"},{city:"ANKARA"},{city:" Ankara "},{city:""},{city:"İZMİR"}]),["Ankara","İstanbul","İzmir"]);
+  assert.equal(canonicalCity("İzmit"),"Kocaeli");
+});
+test("poster is recovered from duplicate card, lazy source and background",()=>{
+ const id="bd994021-eb4c-4db2-ae10-7cc7f14d5689";
+ const html=`<div id="film-${id}"><h2>Test</h2><img src="/Assets/icon.svg"></div><div class="movie-item-card" data-id="${id}"><div class="poster" style="background-image:url('https://cdn-web.marsgate.tr/300/Files/POSTER/Test.jpg')"></div></div><div id="film-second"><h2>Second</h2><img data-lazy-src="https://cdn-web.marsgate.tr/Files/POSTER/Second.jpg"></div>`;
+ const films=parseFilms(html);
+ assert.equal(films.length,2);
+ assert.equal(films[0]?.posterUrl,"https://cdn-web.marsgate.tr/300/Files/POSTER/Test.jpg");
+ assert.equal(films[1]?.posterUrl,"https://cdn-web.marsgate.tr/Files/POSTER/Second.jpg");
+});

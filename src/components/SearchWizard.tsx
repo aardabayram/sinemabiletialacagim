@@ -1,7 +1,7 @@
 "use client";
 import {useState,useRef,useEffect} from "react";
 import type {Cinema,Film,FormatCombo,RowRegion,SeatSide,TicketPreference,SearchResult} from "@/lib/cineverse/types";
-import {dateRange,shiftDate,todayInTurkey,normalizeText,trSort} from "@/lib/cineverse/filters";
+import {dateRange,shiftDate,todayInTurkey,normalizeText,trSort,cityKey} from "@/lib/cineverse/filters";
 import {HALL_OPTIONS,type HallType} from "@/lib/cineverse/hallTypes";
 import ResultList from "./ResultList";
 import styles from "./SearchWizard.module.css";
@@ -46,11 +46,11 @@ export default function SearchWizard({cities,films,cinemas}:{cities:string[],fil
   const [result,setResult]=useState<SearchResult|null>(null),[error,setError]=useState("");
   const active=useRef<AbortController|null>(null);
   const heading=useRef<HTMLHeadingElement>(null);
-  useEffect(()=>{try{const saved=localStorage.getItem("cine-seans-city");if(saved&&cities.includes(saved))setCity(saved);}catch{}},[cities]);
+  useEffect(()=>{try{const saved=localStorage.getItem("cine-seans-city");const match=cities.find(c=>cityKey(c)===cityKey(saved));if(saved&&match)setCity(match);}catch{}},[cities]);
   useEffect(()=>{heading.current?.focus({preventScroll:true});},[step]);
   const cityList=cities.filter(c=>normalizeText(c).includes(normalizeText(cityQuery))).sort(trSort);
   const filmList=films.filter(f=>normalizeText(f.title).includes(normalizeText(filmQuery))).sort((a,b)=>Number(a.presale)-Number(b.presale)||trSort(a.title,b.title));
-  const cityCinemas=cinemas.filter(c=>c.city===city).sort((a,b)=>trSort(a.title,b.title));
+  const cityCinemas=cinemas.filter(c=>cityKey(c.city)===cityKey(city)).sort((a,b)=>trSort(a.title,b.title));
   const firstOfMonth=month+"-01";
   const dateObj=new Date(firstOfMonth+"T12:00:00Z");
   const offset=(dateObj.getUTCDay()+6)%7;

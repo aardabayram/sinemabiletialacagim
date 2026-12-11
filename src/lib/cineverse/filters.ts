@@ -23,3 +23,21 @@ export function dateRange(first: string, last: string): string[] {
 export function timeMatches(time: number, start: number, end: number) {
   return Number.isFinite(time) && (start <= end ? time >= start && time <= end : time >= start || time <= end);
 }
+
+const provinces = "Adana|Adıyaman|Afyonkarahisar|Ağrı|Aksaray|Amasya|Ankara|Antalya|Ardahan|Artvin|Aydın|Balıkesir|Bartın|Batman|Bayburt|Bilecik|Bingöl|Bitlis|Bolu|Burdur|Bursa|Çanakkale|Çankırı|Çorum|Denizli|Diyarbakır|Düzce|Edirne|Elazığ|Erzincan|Erzurum|Eskişehir|Gaziantep|Giresun|Gümüşhane|Hakkâri|Hatay|Iğdır|Isparta|İstanbul|İzmir|Kahramanmaraş|Karabük|Karaman|Kars|Kastamonu|Kayseri|Kırıkkale|Kırklareli|Kırşehir|Kilis|Kocaeli|Konya|Kütahya|Malatya|Manisa|Mardin|Mersin|Muğla|Muş|Nevşehir|Niğde|Ordu|Osmaniye|Rize|Sakarya|Samsun|Siirt|Sinop|Sivas|Şanlıurfa|Şırnak|Tekirdağ|Tokat|Trabzon|Tunceli|Uşak|Van|Yalova|Yozgat|Zonguldak".split("|");
+const provinceNames = new Map(provinces.map(p=>[normalizeText(p),p]));
+const cityAliases: Record<string,string> = {"afyon":"Afyonkarahisar","maras":"Kahramanmaraş","urfa":"Şanlıurfa","icel":"Mersin","izmit":"Kocaeli","adapazari":"Sakarya","istanbul avrupa":"İstanbul","istanbul anadolu":"İstanbul","istanbul asya":"İstanbul","istanbul avrupa yakasi":"İstanbul","istanbul anadolu yakasi":"İstanbul","istanbul asya yakasi":"İstanbul","avrupa yakasi istanbul":"İstanbul","anadolu yakasi istanbul":"İstanbul"};
+
+export function canonicalCity(value:unknown):string {
+  if(typeof value!=="string")return "";
+  const cleaned=value.normalize("NFC").replace(/\s+/g," ").trim();
+  const key=normalizeText(cleaned).replace(/[()\-_/]+/g," ").replace(/\s+/g," ").trim();
+  if(!key||/^(null|undefined|tum sehirler|tumu|sehir sec|diger)$/.test(key))return "";
+  return provinceNames.get(key) ?? cityAliases[key] ?? cleaned;
+}
+export function cityKey(value:unknown):string { return normalizeText(canonicalCity(value)); }
+export function listCities(cinemas:ReadonlyArray<{city:string}>):string[] {
+  const unique=new Map<string,string>();
+  for(const c of cinemas){const name=canonicalCity(c.city);if(name&&!unique.has(cityKey(name)))unique.set(cityKey(name),name);}
+  return [...unique.values()].sort(trSort);
+}
