@@ -52,13 +52,12 @@ async function main() {
     timeRangeEnd,
     partySize,
     rowPreferences,
-    maxCinemas: parseInt(arg("maxCinemas", "3")!, 10),
-    maxSessionsPerCinema: parseInt(arg("maxSessions", "3")!, 10),
   });
   console.timeEnd("search");
 
   console.log(`\nMovie: ${result.movieTitle} (${result.movieId})`);
-  console.log(`Sessions scanned: ${result.sessions.length}`);
+  console.log(`Seat maps: ${result.sessions.length}/${result.matchedSessions ?? result.sessions.length}`);
+  if (result.scanStopped) console.log(result.scanStopped);
   for (const s of result.sessions) {
     console.log(
       `\n[${s.cinema.title} - ${s.showtime.dateStr} ${s.showtime.time}] ${s.seatMap.availableSeats}/${s.seatMap.totalSeats} boş`,

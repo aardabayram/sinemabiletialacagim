@@ -21,6 +21,10 @@ interface RequestOpts {
   referer?: string;
 }
 
+export class CineverseAccessError extends Error {
+  constructor(public readonly status: number) { super(`Cineverse HTTP ${status}: site erişim veya istek kısıtlaması uyguladı.`); this.name = "CineverseAccessError"; }
+}
+
 export async function cineverseRequest(
   session: HttpSession,
   path: string,
@@ -47,6 +51,7 @@ export async function cineverseRequest(
   const setCookies = res.headers.getSetCookie?.() ?? [];
   for (const sc of setCookies) session.jar.absorb(url, sc);
   const body = await res.text();
+  if ([401,403,429,503].includes(res.status)) throw new CineverseAccessError(res.status);
   return { status: res.status, body, headers: res.headers };
 }
 
