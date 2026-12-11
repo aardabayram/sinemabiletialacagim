@@ -15,3 +15,11 @@ test("side depends on screen orientation",()=>{
   assert.equal(classifySide(0,0,10,"bottom"),"right");
   assert.equal(classifySide(0,0,10,"top"),"left");
 });
+
+import {seatBlocks} from "../src/lib/cineverse/seatLayout";
+test("loveseat spans two columns in either orientation; aisle is preserved",()=>{
+  const map=parseSeatMap(html);
+  const seats=map.rows[0]!.seats;
+  assert.deepEqual(seatBlocks(seats,0,5,false).map(b=>[b.column,b.seats.map(s=>s.number)]),[[2,[1]],[5,[2,3]],[7,[4]]]);
+  assert.deepEqual(seatBlocks(seats,0,5,true).map(b=>[b.column,b.seats.map(s=>s.number)]),[[2,[4]],[3,[3,2]],[7,[1]]]);
+});

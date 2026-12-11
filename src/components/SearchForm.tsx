@@ -267,7 +267,7 @@ export default function SearchForm({ cities, films, cinemas }: Props) {
           <button type="submit" className="go" disabled={loading}>
             {loading ? "Aranıyor…" : "Yan yana koltuk ara"}
           </button>
-          {loading && <><button type="button" className="pill" onClick={() => activeSearch.current?.abort()}>Durdur</button><span className="hint">{result ? `${result.sessions.length}/${result.matchedSessions ?? 0} harita alındı` : "Seanslar bulunuyor…"}</span></>}
+          {loading && <button type="button" className="pill" onClick={() => activeSearch.current?.abort()}>Durdur</button>}
         </div>
       </form>
       {error && (
@@ -275,13 +275,54 @@ export default function SearchForm({ cities, films, cinemas }: Props) {
           <strong>Hata:</strong> {error}
         </div>
       )}
-      {result && <ResultList result={result} loading={loading} />}
+      {loading ? <SearchProgress result={result} /> : result && <ResultList result={result} />}
       <style>{css}</style>
     </>
   );
 }
 
+function SearchProgress({result}: {result: SearchResult | null}) {
+  const total = result?.matchedSessions ?? 0;
+  const completed = result?.attemptedSessions ?? 0;
+  const mapped = result?.sessions.length ?? 0;
+  const percent = total ? Math.min(100,Math.round(completed/total*100)) : 0;
+  return <section className="search-progress" role="status" aria-live="polite" aria-atomic="true">
+    <div className="progress-heading">
+      <span className="search-spinner" aria-hidden="true" />
+      <div><h2>{result ? "Koltuk haritaları analiz ediliyor" : "Uygun seanslar bulunuyor"}</h2>
+      <p>{result ? "Boş koltuklar, yan yana oturma seçenekleri ve fiyatlar kontrol ediliyor." : "Seçtiğin şehir, film ve tarihlere göre seanslar araştırılıyor."}</p></div>
+    </div>
+    <div className="progress-track" role="progressbar" aria-label="Seans analizi" aria-valuemin={0} aria-valuemax={100} aria-valuenow={total ? percent : undefined}>
+      <div className={total ? "progress-fill" : "progress-fill indeterminate"} style={total ? {width:percent+"%"} : undefined}/>
+    </div>
+    <div className="progress-caption"><span>{result ? `${completed} / ${total} seans kontrol edildi · ${mapped} harita alındı` : "Seans listesi hazırlanıyor…"}</span>{total > 0 && <strong>%{percent}</strong>}</div>
+    <p className="progress-note">Arama tamamlandığında sonuçlar tek seferde gösterilecek.</p>
+    <div className="loading-skeletons" aria-hidden="true">{[0,1,2].map(i=><div key={i} className="loading-card"><i/><i/><i/><i/></div>)}</div>
+  </section>;
+}
+
 const css = `
+.search-progress { margin-top:1.5rem; padding:1.4rem; border-radius:16px; background:var(--surface); border:1px solid var(--border); }
+.progress-heading { display:flex; gap:1rem; align-items:center; }
+.progress-heading h2 { margin:0; font-size:1.2rem; }
+.progress-heading p,.progress-note { margin:.4rem 0; color:var(--text-dim); font-size:.86rem; }
+.search-spinner { width:32px; height:32px; flex-shrink:0; border:3px solid var(--border); border-top-color:var(--accent); border-radius:50%; animation:cine-spin .8s linear infinite; }
+.progress-track { margin-top:1.3rem; height:8px; background:var(--surface-2); border-radius:999px; overflow:hidden; }
+.progress-fill { height:100%; background:var(--accent); border-radius:999px; transition:width .3s ease; }
+.progress-fill.indeterminate { width:35%; animation:cine-progress 1.5s ease-in-out infinite; }
+.progress-caption { display:flex; justify-content:space-between; gap:1rem; margin-top:.6rem; color:var(--text-dim); font-size:.85rem; }
+.progress-caption strong { color:var(--accent); }
+.loading-skeletons { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr)); gap:1rem; margin-top:1.25rem; }
+.loading-card { padding:1rem; border:1px solid var(--border); border-radius:12px; display:grid; gap:.8rem; }
+.loading-card i { height:12px; background:var(--surface-2); border-radius:5px; animation:cine-pulse 1.5s ease-in-out infinite; }
+.loading-card i:first-child { width:70%; height:18px; }
+.loading-card i:nth-child(2) { width:45%; }
+.loading-card i:last-child { height:30px; }
+@keyframes cine-spin { to { transform:rotate(360deg); } }
+@keyframes cine-progress { 0% {transform:translateX(-100%)} 100% {transform:translateX(385%)} }
+@keyframes cine-pulse { 50% {opacity:.4} }
+@media(prefers-reduced-motion:reduce) { .search-spinner,.progress-fill.indeterminate,.loading-card i {animation:none} .progress-fill {transition:none} }
+
 .form {
   background: var(--surface);
   border: 1px solid var(--border);
