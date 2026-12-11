@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { dateRange, normalizeText, todayInTurkey, trSort } from "@/lib/cineverse/filters";
 import type { Cinema, Film, FormatCombo, SearchResult, RowRegion, SeatSide, TicketPreference, Orientation } from "@/lib/cineverse/types";
 import ResultList from "./ResultList";
@@ -53,7 +53,6 @@ export default function SearchForm({ cities, films, cinemas }: Props) {
   const [cinemaIds, setCinemaIds] = useState<string[]>([]);
   const [ticketPreference, setTicketPreference] = useState<TicketPreference>("full");
   const [orientation, setOrientation] = useState<Orientation>("bottom");
-  const [scanLimit, setScanLimit] = useState(4);
   const cityCinemas = cinemas.filter(c => normalizeText(c.city) === normalizeText(city)).sort((a,b) => trSort(a.title,b.title));
   useEffect(() => { try { const saved = localStorage.getItem("cine-seans-city"); if (saved && cities.includes(saved)) setCity(saved); } catch {} }, [cities]);
   const [movieId, setMovieId] = useState("");
@@ -70,6 +69,7 @@ export default function SearchForm({ cities, films, cinemas }: Props) {
   const [sides, setSides] = useState<SeatSide[]>([]);
   const [formats, setFormats] = useState<FormatCombo[]>([]);
   const [loading, setLoading] = useState(false);
+  const activeSearch = useRef<AbortController | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<SearchResult | null>(null);
   const hasAnyFormat = FORMAT_OPTIONS.some((o) => isFormatAvailable(selectedFilm, o));
@@ -82,13 +82,17 @@ export default function SearchForm({ cities, films, cinemas }: Props) {
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (activeSearch.current) return;
+    const controller = new AbortController();
+    activeSearch.current = controller;
     setLoading(true);
     setError(null);
     setResult(null);
     try {
       const res = await fetch("/api/search", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Accept: "application/x-ndjson" },
+        signal: controller.signal,
         body: JSON.stringify({
           city,
           movie: selectedFilm?.title ?? "",
@@ -97,7 +101,6 @@ export default function SearchForm({ cities, films, cinemas }: Props) {
           cinemaIds,
           ticketPreference,
           orientation,
-          maxSessionsPerCinema: scanLimit,
           timeRangeStart: timeStart,
           timeRangeEnd: timeEnd,
           partySize,
@@ -106,12 +109,30 @@ export default function SearchForm({ cities, films, cinemas }: Props) {
           formats,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Arama başarısız");
-      setResult(data as SearchResult);
+      if (!res.ok) { const data = await res.json(); throw new Error(data.error ?? "Arama başarısız"); }
+      if (!res.body) throw new Error("Sonuç akışı alınamadı.");
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      const receive = (line:string) => {
+        if (!line.trim()) return;
+        const event = JSON.parse(line) as {result?:SearchResult;error?:string};
+        if (event.error) throw new Error(event.error);
+        if (event.result) setResult(event.result);
+      };
+      while (true) {
+        const {done,value} = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value,{stream:true});
+        const lines = buffer.split("\n"); buffer = lines.pop() ?? "";
+        lines.forEach(receive);
+      }
+      receive(buffer+decoder.decode());
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      if (controller.signal.aborted) setError("Tarama durduruldu. Alınan sonuçlar korunuyor.");
+      else setError(e instanceof Error ? e.message : String(e));
     } finally {
+      activeSearch.current = null;
       setLoading(false);
     }
   };
@@ -189,7 +210,6 @@ export default function SearchForm({ cities, films, cinemas }: Props) {
         <div className="row">
           <label><span>Bilet türü</span><select value={ticketPreference} onChange={e => setTicketPreference(e.target.value as TicketPreference)}><option value="full">Tam</option><option value="student">Öğrenci (uygunsan)</option><option value="cinema-day">Sinema Günü</option><option value="any">En ucuz genel bilet</option></select></label>
           <label><span>Perde yönü (site planında)</span><select value={orientation} onChange={e => setOrientation(e.target.value as Orientation)}><option value="bottom">Altta (varsayılan)</option><option value="top">Üstte</option></select></label>
-          <label><span>Salon başına koltuk tarama sınırı</span><select value={scanLimit} onChange={e => setScanLimit(Number(e.target.value))}>{[2,4,6,8,12].map(n => <option key={n} value={n}>{n} seans</option>)}</select></label>
         </div>
         <div className="row">
           <div className="field">
@@ -242,12 +262,12 @@ export default function SearchForm({ cities, films, cinemas }: Props) {
             )}
           </div>
         </div>
-        <p className="note">En fazla 7 gün seçilebilir. Gece yarısını geçen saat aralığı desteklenir. Koltuk taraması sınırlıdır; sonuçlarda taranan ve bulunan seans sayısı ayrı gösterilir.</p>
+        <p className="note">En fazla 7 gün seçilebilir. Seçilen tarih ve sinemalardaki tüm eşleşen seanslar listelenir. Koltuk planları sırayla analiz edilir.</p>
         <div className="actions">
           <button type="submit" className="go" disabled={loading}>
             {loading ? "Aranıyor…" : "Yan yana koltuk ara"}
           </button>
-          {loading && <span className="hint">Seansları ve koltuk planlarını topluyorum, 10-30 saniye sürebilir.</span>}
+          {loading && <><button type="button" className="pill" onClick={() => activeSearch.current?.abort()}>Durdur</button><span className="hint">{result ? `${result.sessions.length}/${result.matchedSessions ?? 0} harita alındı` : "Seanslar bulunuyor…"}</span></>}
         </div>
       </form>
       {error && (
@@ -255,7 +275,7 @@ export default function SearchForm({ cities, films, cinemas }: Props) {
           <strong>Hata:</strong> {error}
         </div>
       )}
-      {result && <ResultList result={result} />}
+      {result && <ResultList result={result} loading={loading} />}
       <style>{css}</style>
     </>
   );

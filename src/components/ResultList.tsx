@@ -5,6 +5,7 @@ import type { SearchResult, SearchResultSession, Showtime } from "@/lib/cinevers
 
 interface Props {
   result: SearchResult;
+  loading?: boolean;
 }
 
 const REGION_LABEL: Record<string, string> = {
@@ -24,12 +25,15 @@ function formatName(st: Showtime): string {
   return [st.dimension, lang].filter(Boolean).join(" ") || st.formatLabel;
 }
 
-export default function ResultList({ result }: Props) {
+export default function ResultList({ result, loading }: Props) {
   const [sort,setSort] = useState("score");
   const price = (s: SearchResultSession) => s.seatMap.ticketPrices?.find(t => t.name === s.seatMap.ticketName)?.price ?? Infinity;
   const chronological = (a: SearchResultSession,b: SearchResultSession) => a.showtime.showtimeKey.localeCompare(b.showtime.showtimeKey) || trSort(a.cinema.title,b.cinema.title);
   const withSeats = result.sessions.filter((s) => s.suggestedGroups.length > 0).sort((a,b) => (sort === "score" ? (b.suggestedGroups[0]?.score ?? 0)-(a.suggestedGroups[0]?.score ?? 0) : sort === "free" ? b.seatMap.availableSeats-a.seatMap.availableSeats : sort === "price" ? price(a)-price(b) : sort === "cinema" ? trSort(a.cinema.title,b.cinema.title) : 0) || chronological(a,b));
-  const withoutSeats = result.sessions.filter((s) => s.suggestedGroups.length === 0);
+  const withoutSeats = result.sessions.filter((s) => s.suggestedGroups.length === 0).sort(chronological);
+  const keyOf = (s: {showtime:Showtime}) => s.showtime.cinemaCode+":"+s.showtime.sessionId;
+  const mapped = new Set(result.sessions.map(keyOf));
+  const unscanned = (result.matches ?? []).filter(s => !mapped.has(keyOf(s)));
 
   return (
     <section className="results">
@@ -42,9 +46,10 @@ export default function ResultList({ result }: Props) {
         </p>
       </header>
       <label className="sort">Sırala <select value={sort} onChange={e => setSort(e.target.value)}><option value="score">Koltuk puanı</option><option value="time">Tarih ve saat</option><option value="free">Uygun koltuk sayısı</option><option value="price">Bilet fiyatı</option><option value="cinema">Sinema adı</option></select></label>
-      {(result.matchedSessions ?? 0) > result.sessions.length && <p className="dim">Tüm eşleşmelerin koltuk planı alınamadı. Tarama sınırını, uyarıları ve tarih aralığını kontrol edin.</p>}
+      {result.scanStopped && <p role="status" className="dim">{result.scanStopped}</p>}
+      {unscanned.length > 0 && <p className="dim">{loading ? "Koltuk haritaları alınıyor." : "Bazı haritalar alınamadı."} {unscanned.length} seansın koltuk durumu henüz bilinmiyor.</p>}
 
-      {withSeats.length === 0 && withoutSeats.length === 0 && (
+      {withSeats.length === 0 && withoutSeats.length === 0 && unscanned.length === 0 && (
         <div className="empty">Verilen kriterlere uyan seans yok. Saat aralığını genişletmeyi veya tarihi değiştirmeyi deneyin.</div>
       )}
 
@@ -52,20 +57,18 @@ export default function ResultList({ result }: Props) {
         {withSeats.map(s => <SessionCard key={s.showtime.cinemaCode+':'+s.showtime.sessionId} s={s} />)}
       </div>
 
-      {withoutSeats.length > 0 && (
-        <details className="without">
-          <summary>{withoutSeats.length} seansta seçtiğin sıralarda yan yana yer yok</summary>
-          <ul>
-            {withoutSeats.map((s, i) => (
-              <li key={i}>
-                <strong>{s.cinema.title}</strong> · {formatDate(s.showtime.dateStr)} {s.showtime.time}
-                {formatName(s.showtime) && ` · ${formatName(s.showtime)}`}{" "}
-                <span className="dim">({s.seatMap.availableSeats}/{s.seatMap.totalSeats} boş)</span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      )}
+      {withoutSeats.length > 0 && <details className="without">
+        <summary>{withoutSeats.length} seansta seçilen kriterlerde yan yana yer yok</summary>
+        <div className="grid">{withoutSeats.map(s => <SessionCard key={keyOf(s)} s={s} />)}</div>
+      </details>}
+
+      {unscanned.length > 0 && <section className="without"><h3>Koltuk durumu henüz bilinmeyen seanslar ({unscanned.length})</h3>
+        <div className="grid">{unscanned.map(s => <article className="card" key={keyOf(s)}>
+          <header className="ch"><div><div className="cinema">{s.cinema.title}</div><div className="city dim">{s.cinema.city}</div></div><div className="when"><div className="time">{s.showtime.time}</div><div className="date dim">{formatDate(s.showtime.dateStr)}</div></div></header>
+          <div className="meta"><span className="chip tech">{formatName(s.showtime)}</span><span className="chip">Koltuk durumu bilinmiyor</span></div>
+          <a className="buy" href={s.bookingUrl} target="_blank" rel="noopener noreferrer">Resmî sitede kontrol et →</a>
+        </article>)}</div>
+      </section>}
 
       {result.errors.length > 0 && (
         <details className="errors">
@@ -122,19 +125,24 @@ function SessionCard({ s }: { s: SearchResultSession }) {
 }
 
 function SeatPlan({s}: {s: SearchResultSession}) {
-  const [orientation,setOrientation] = useState<"bottom"|"top">(s.seatMap.orientation ?? "bottom");
-  const rows = orientation === "bottom" ? [...s.seatMap.rows].reverse() : s.seatMap.rows;
+  const sourceOrientation = s.seatMap.orientation ?? "bottom";
+  const [orientation,setOrientation] = useState<"bottom"|"top">("top");
+  const [selectedGroup,setSelectedGroup] = useState(0);
+  const rotate = orientation !== sourceOrientation;
+  const rawRows = [...s.seatMap.rows].reverse();
+  const rows = rotate ? [...rawRows].reverse() : rawRows;
   const cols = rows.flatMap(r => r.seats.map(seat => seat.col));
   if (!cols.length) return null;
   const min = Math.min(...cols), max = Math.max(...cols);
-  const recommended = new Set(s.suggestedGroups[0]?.seats.map(seat => seat.rowIndex+":"+seat.col) ?? []);
+  const recommended = new Set(s.suggestedGroups[selectedGroup]?.seats.map(seat => seat.rowIndex+":"+seat.col) ?? []);
   return <details className="plan"><summary>Koltuk haritası</summary>
     <label className="dim">Görünüm <select value={orientation} onChange={e => setOrientation(e.target.value as "bottom"|"top")}><option value="bottom">Perde altta</option><option value="top">Perde üstte</option></select></label>
+    {s.suggestedGroups.length > 1 && <label className="dim">Öneri <select value={selectedGroup} onChange={e => setSelectedGroup(Number(e.target.value))}>{s.suggestedGroups.map((g,i)=><option value={i} key={i}>{g.row} · {g.seatNumbers.join(", ")} · {g.score ?? "—"}/100</option>)}</select></label>}
     <div className="plan-scroll"><div className="plan-inner">
       {orientation === "top" && <div className="screen">PERDE</div>}
-      {rows.map(row => <div className="seat-row" key={row.rowIndex} style={{gridTemplateColumns:`25px repeat(${max-min+1},24px)`}}><span>{row.letter}</span>{row.seats.map(seat => {
+      {rows.map(row => <div className="seat-row" key={row.rowIndex} style={{gridTemplateColumns:`25px repeat(${max-min+1},24px)`}}><span className="row-letter" style={{gridRow:1,gridColumn:1}}>{row.letter}</span>{row.seats.map(seat => {
         const state = recommended.has(seat.rowIndex+":"+seat.col) ? "recommended" : seat.state ?? (seat.occupied ? "occupied" : "free");
-        return <span key={seat.col} title={`${row.letter}${seat.number} · ${state}${seat.loveseat ? " · çiftli" : ""}`} aria-label={`${row.letter}${seat.number} ${state}`} className={`seat ${state}${seat.loveseat ? " loveseat" : ""}`} style={{gridColumn:max-seat.col+2}}>{seat.number}</span>;
+        return <span key={seat.col} title={`${row.letter}${seat.number} · ${state}${seat.loveseat ? " · çiftli" : ""}`} aria-label={`${row.letter}${seat.number} ${state}`} className={`seat ${state}${seat.loveseat ? " loveseat" : ""}`} style={{gridRow:1,gridColumn:rotate ? max-seat.col+2 : seat.col-min+2}}>{seat.number}</span>;
       })}</div>)}
       {orientation === "bottom" && <div className="screen">PERDE</div>}
     </div></div>
@@ -157,8 +165,11 @@ const css = `
 .sort select,.plan select { background:var(--surface-2); color:var(--text); padding:.4rem; border:1px solid var(--border); border-radius:6px; }
 .plan summary { cursor:pointer; color:var(--accent); }
 .plan-scroll { overflow-x:auto; margin:.6rem 0; }
-.plan-inner { width:max-content; min-width:100%; padding:.3rem; }
-.seat-row { display:grid; gap:3px; align-items:center; margin:3px 0; font-size:.7rem; }
+.plan-inner { width:max-content; padding:.3rem; margin-inline:auto; }
+.seat-row { display:grid; grid-template-rows:24px; gap:3px; align-items:center; margin:3px 0; font-size:.7rem; }
+.row-letter { text-align:center; color:var(--text-dim); font-weight:600; }
+.plan label { display:flex; gap:.5rem; align-items:center; margin:.5rem 0; }
+.plan .seat { min-width:0; }
 .seat { display:grid; place-items:center; height:23px; border-radius:4px; background:#4b9362; color:white; font-size:.68rem; }
 .seat.occupied { background:#383b40; color:#aaa; }
 .seat.other { background:#355d88; }
@@ -181,13 +192,14 @@ const css = `
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 1rem;
 }
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 14px;
+  min-width:0;
   padding: 1.1rem;
   display: flex;
   flex-direction: column;
@@ -225,7 +237,7 @@ const css = `
   border-radius: 10px;
   font-size: .9rem;
 }
-.groups .row {
+.groups .row { display:inline;
   font-weight: 600;
   min-width: 60px;
   color: var(--accent);

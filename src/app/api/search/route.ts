@@ -19,15 +19,13 @@ const Body = z.object({
   cinemaIds: z.array(z.string()).max(100).default([]),
   ticketPreference: z.enum(["full","student","cinema-day","any"]).default("full"),
   orientation: z.enum(["bottom","top"]).default("bottom"),
-  maxCinemas: z.number().int().positive().optional(),
-  maxSessionsPerCinema: z.number().int().min(1).max(12).optional(),
 });
 
 export async function POST(req: NextRequest) {
   try {
     const json = await req.json();
     const q = Body.parse(json);
-    const result = await search({
+    const query = {
       city: q.city,
       movieQuery: q.movie,
       movieId: q.movieId,
@@ -41,10 +39,26 @@ export async function POST(req: NextRequest) {
       cinemaIds: q.cinemaIds,
       ticketPreference: q.ticketPreference,
       orientation: q.orientation,
-      maxCinemas: q.maxCinemas,
-      maxSessionsPerCinema: q.maxSessionsPerCinema ?? 4,
+    };
+    if (req.headers.get("accept") !== "application/x-ndjson") return NextResponse.json(await search(query, {signal:req.signal}));
+    const encoder = new TextEncoder();
+    const stop = new AbortController();
+    req.signal.addEventListener("abort", () => stop.abort(), {once:true});
+    if (req.signal.aborted) stop.abort();
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const send = (event: unknown) => { if (!stop.signal.aborted) controller.enqueue(encoder.encode(JSON.stringify(event)+"\n")); };
+        try {
+          await search(query, {signal:stop.signal,onUpdate:result => send({result})});
+        } catch (e) {
+          send({error:e instanceof Error ? e.message : String(e)});
+        } finally {
+          if (!stop.signal.aborted) controller.close();
+        }
+      },
+      cancel() { stop.abort(); }
     });
-    return NextResponse.json(result);
+    return new Response(stream,{headers:{"Content-Type":"application/x-ndjson; charset=utf-8","Cache-Control":"no-store","X-Accel-Buffering":"no"}});
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
     return NextResponse.json({ error: message }, { status: 400 });

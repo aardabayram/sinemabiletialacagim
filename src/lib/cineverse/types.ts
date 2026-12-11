@@ -109,16 +109,17 @@ export interface SearchQuery {
   cinemaIds?: string[];
   ticketPreference?: TicketPreference;
   orientation?: Orientation;
-  maxCinemas?: number;
-  maxSessionsPerCinema?: number;
 }
 
-export interface SearchResultSession {
+export interface SessionMatch {
   cinema: Cinema;
   showtime: Showtime;
+  bookingUrl: string;
+}
+
+export interface SearchResultSession extends SessionMatch {
   seatMap: SeatMap;
   suggestedGroups: SeatGroup[];
-  bookingUrl: string;
 }
 
 export interface SearchResult {
@@ -128,5 +129,7 @@ export interface SearchResult {
   sessions: SearchResultSession[];
   errors: Array<{ where: string; message: string }>;
   matchedSessions?: number;
-  scanLimit?: number;
+  matches?: SessionMatch[];
+  attemptedSessions?: number;
+  scanStopped?: string;
 }

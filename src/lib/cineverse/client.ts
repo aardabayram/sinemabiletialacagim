@@ -349,6 +349,7 @@ export function parseSeatMap(html: string): SeatMap {
     row.children("td").each((_, td) => {
       const cell = $(td);
       const classes = (cell.attr("class") ?? "").split(/\s+/);
+      if (cell.hasClass("seat-letter")) return;
       const elements = cell.find(".seat[data-number]");
       const width = Math.max(Number(cell.attr("colspan")) || 1, elements.length);
       const loveseat = classes.includes("loveseat");

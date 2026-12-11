@@ -33,7 +33,7 @@ export function findAdjacentGroups(seatMap: SeatMap, partySize: number, orientat
           "-$1",
         ),
         region: classifyRow(orientation === "bottom" ? row.rowIndex : seatMap.totalRows - 1 - row.rowIndex, seatMap.totalRows),
-        side: classifySide((window[0]!.col + window[window.length - 1]!.col) / 2, minCol, maxCol),
+        side: classifySide((window[0]!.col + window[window.length - 1]!.col) / 2, minCol, maxCol, orientation),
       });
     }
   }
@@ -57,10 +57,11 @@ export function classifyRow(rowIndex: number, totalRows: number): RowRegion {
  * Left/center/right as seen by someone facing the screen. The site draws the seat table rotated 180°
  * under the screen, so low column indices (seat 1 side) end up on the viewer's right.
  */
-export function classifySide(midCol: number, minCol: number, maxCol: number): SeatSide {
-  const ratio = (midCol - minCol) / Math.max(maxCol - minCol, 1);
-  if (ratio < 1 / 3) return "right";
-  if (ratio > 2 / 3) return "left";
+export function classifySide(midCol: number, minCol: number, maxCol: number, orientation: Orientation = "bottom"): SeatSide {
+  if (minCol === maxCol) return "center";
+  const ratio = (midCol - minCol) / (maxCol - minCol);
+  if (ratio < 1 / 3) return orientation === "bottom" ? "right" : "left";
+  if (ratio > 2 / 3) return orientation === "bottom" ? "left" : "right";
   return "center";
 }
 

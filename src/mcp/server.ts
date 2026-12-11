@@ -38,8 +38,6 @@ const FindSeatsInput = z.object({
   cinemaIds: z.array(z.string()).default([]),
   ticketPreference: z.enum(["full","student","cinema-day","any"]).default("any"),
   orientation: z.enum(["bottom","top"]).default("bottom"),
-  maxCinemas: z.number().int().positive().optional(),
-  maxSessionsPerCinema: z.number().int().positive().optional(),
 });
 
 const ListCitiesInput = z.object({});
@@ -86,8 +84,6 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
           cinemaIds: { type: "array", items: {type:"string"} },
           ticketPreference: {type:"string",enum:["full","student","cinema-day","any"]},
           orientation: {type:"string",enum:["bottom","top"]},
-          maxCinemas: { type: "integer", minimum: 1 },
-          maxSessionsPerCinema: { type: "integer", minimum: 1 }
         },
         required: ["city", "movie", "partySize"]
       },
@@ -118,8 +114,6 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
       cinemaIds: parsed.cinemaIds,
       ticketPreference: parsed.ticketPreference,
       orientation: parsed.orientation,
-      maxCinemas: parsed.maxCinemas,
-      maxSessionsPerCinema: parsed.maxSessionsPerCinema,
     });
     const sessionsWithSeats = result.sessions.filter((s) => s.suggestedGroups.length > 0);
     const summary = {
@@ -127,6 +121,8 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
       partySize: result.partySize,
       totalSessionsScanned: result.sessions.length,
       matchingSessions: result.matchedSessions,
+      scanStopped: result.scanStopped,
+      unscannedSessions: result.matches?.filter(m => !result.sessions.some(s => s.showtime.cinemaCode === m.showtime.cinemaCode && s.showtime.sessionId === m.showtime.sessionId)).map(m=>({cinema:m.cinema.title,date:formatDate(m.showtime.dateStr),time:m.showtime.time,bookingUrl:m.bookingUrl})),
       sessionsWithAdjacentSeats: sessionsWithSeats.length,
       results: sessionsWithSeats.map((s) => ({
         cinema: s.cinema.title,
