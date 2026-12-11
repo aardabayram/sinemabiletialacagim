@@ -1,0 +1,40 @@
+{
+  "name": "sinemabiletialacagim",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Paribu Cineverse'te yan yana boş koltuk bulan MCP sunucusu ve web arayüzü (resmî değildir)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aardabayram/sinemabiletialacagim.git"
+  },
+  "keywords": ["mcp", "model-context-protocol", "cinema", "sinema", "paribu-cineverse", "nextjs"],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "mcp": "tsx src/mcp/server.ts",
+    "mcp:inspect": "npx @modelcontextprotocol/inspector tsx src/mcp/server.ts",
+    "probe": "tsx scripts/probe.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.0.4",
+    "cheerio": "^1.0.0",
+    "next": "^15.0.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "undici": "^7.0.0",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.5.0"
+  }
+}

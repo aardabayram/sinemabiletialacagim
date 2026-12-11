@@ -1,0 +1,115 @@
+export interface Cinema {
+  id: string;
+  title: string;
+  slug: string;
+  address: string;
+  city: string;
+  cinemaBranchNo: string;
+  vistaCinemaId: string;
+  latitude: string;
+  longitude: string;
+  technologies: string[];
+}
+
+export interface Film {
+  id: string;
+  title: string;
+  presale: boolean;
+  releaseDate: string;
+  formats: string[];
+}
+
+export type Dimension = "2D" | "3D";
+export type AudioLanguage = "altyazili" | "dublaj";
+export type FormatCombo = `${Dimension}-${AudioLanguage}`;
+export type SeatSide = "left" | "center" | "right";
+
+export interface SessionDate {
+  date: string;
+  dayName: string;
+  monthLongName: string;
+}
+
+export interface Showtime {
+  sessionId: string;
+  cinemaCode: string;
+  time: string;
+  timeStr: string;
+  dateStr: string;
+  showtimeKey: string;
+  available: boolean;
+  warning: string;
+  hallTech?: string;
+  formatLabel: string;
+  dimension: Dimension | null;
+  language: AudioLanguage | null;
+  bookingHref: string;
+}
+
+export interface Seat {
+  row: string;
+  rowIndex: number;
+  col: number;
+  number: number;
+  areaCategoryCode: string;
+  area: number;
+  occupied: boolean;
+  handicapped: boolean;
+  loveseat: boolean;
+}
+
+export interface SeatRow {
+  letter: string;
+  rowIndex: number;
+  seats: Seat[];
+}
+
+export interface SeatMap {
+  rows: SeatRow[];
+  totalRows: number;
+  totalSeats: number;
+  occupiedSeats: number;
+  availableSeats: number;
+}
+
+export interface SeatGroup {
+  row: string;
+  seats: Seat[];
+  seatNumbers: number[];
+  label: string;
+  region: "front" | "middle" | "back";
+  side: SeatSide;
+}
+
+export type RowRegion = "front" | "middle" | "back";
+
+export interface SearchQuery {
+  city: string;
+  movieQuery: string;
+  movieId?: string;
+  dates: string[];
+  timeRangeStart: string;
+  timeRangeEnd: string;
+  partySize: number;
+  rowPreferences: RowRegion[];
+  seatSides?: SeatSide[];
+  formats?: FormatCombo[];
+  maxCinemas?: number;
+  maxSessionsPerCinema?: number;
+}
+
+export interface SearchResultSession {
+  cinema: Cinema;
+  showtime: Showtime;
+  seatMap: SeatMap;
+  suggestedGroups: SeatGroup[];
+  bookingUrl: string;
+}
+
+export interface SearchResult {
+  movieId: string;
+  movieTitle: string;
+  partySize: number;
+  sessions: SearchResultSession[];
+  errors: Array<{ where: string; message: string }>;
+}

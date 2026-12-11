@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+build/
+dist/
+.env*.local
+.DS_Store
+*.log
+.vscode/
+.idea/
+tsconfig.tsbuildinfo
+next-env.d.ts
+# Local MCP client config with machine-specific paths; see README for setup
+.mcp.json

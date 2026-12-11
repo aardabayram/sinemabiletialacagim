@@ -1,0 +1,46 @@
+import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { search } from "@/lib/cineverse/search";
+
+export const runtime = "nodejs";
+export const maxDuration = 120;
+
+const Body = z.object({
+  city: z.string().min(1),
+  movie: z.string().min(1),
+  movieId: z.string().uuid().optional(),
+  dates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).default([]),
+  timeRangeStart: z.string().regex(/^\d{2}:\d{2}$/).default("00:00"),
+  timeRangeEnd: z.string().regex(/^\d{2}:\d{2}$/).default("23:59"),
+  partySize: z.number().int().min(1).max(12),
+  rowPreferences: z.array(z.enum(["front", "middle", "back"])).default([]),
+  seatSides: z.array(z.enum(["left", "center", "right"])).default([]),
+  formats: z.array(z.enum(["2D-altyazili", "2D-dublaj", "3D-altyazili", "3D-dublaj"])).default([]),
+  maxCinemas: z.number().int().positive().optional(),
+  maxSessionsPerCinema: z.number().int().positive().optional(),
+});
+
+export async function POST(req: NextRequest) {
+  try {
+    const json = await req.json();
+    const q = Body.parse(json);
+    const result = await search({
+      city: q.city,
+      movieQuery: q.movie,
+      movieId: q.movieId,
+      dates: q.dates,
+      timeRangeStart: q.timeRangeStart,
+      timeRangeEnd: q.timeRangeEnd,
+      partySize: q.partySize,
+      rowPreferences: q.rowPreferences,
+      seatSides: q.seatSides,
+      formats: q.formats,
+      maxCinemas: q.maxCinemas ?? 4,
+      maxSessionsPerCinema: q.maxSessionsPerCinema ?? 4,
+    });
+    return NextResponse.json(result);
+  } catch (e) {
+    const message = e instanceof Error ? e.message : String(e);
+    return NextResponse.json({ error: message }, { status: 400 });
+  }
+}

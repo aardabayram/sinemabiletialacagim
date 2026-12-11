@@ -1,0 +1,320 @@
+"use client";
+import { useState } from "react";
+import type { Film, FormatCombo, SearchResult, RowRegion, SeatSide } from "@/lib/cineverse/types";
+import ResultList from "./ResultList";
+
+interface Props {
+  cities: string[];
+  films: Film[];
+}
+
+const PREF_OPTIONS: Array<{ value: RowRegion; label: string }> = [
+  { value: "front", label: "Ön" },
+  { value: "middle", label: "Orta" },
+  { value: "back", label: "Arka" },
+];
+
+const SIDE_OPTIONS: Array<{ value: SeatSide; label: string }> = [
+  { value: "left", label: "Sol" },
+  { value: "center", label: "Orta" },
+  { value: "right", label: "Sağ" },
+];
+
+interface FormatOption {
+  value: FormatCombo;
+  label: string;
+  dim: "2D" | "3D";
+  lang: RegExp;
+}
+
+const FORMAT_OPTIONS: FormatOption[] = [
+  { value: "2D-altyazili", label: "2D Altyazılı", dim: "2D", lang: /altyaz/i },
+  { value: "2D-dublaj", label: "2D Dublaj", dim: "2D", lang: /dublaj/i },
+  { value: "3D-altyazili", label: "3D Altyazılı", dim: "3D", lang: /altyaz/i },
+  { value: "3D-dublaj", label: "3D Dublaj", dim: "3D", lang: /dublaj/i },
+];
+
+function isFormatAvailable(film: Film | undefined, o: FormatOption): boolean {
+  if (!film) return true;
+  return film.formats.includes(o.dim) && film.formats.some((f) => o.lang.test(f));
+}
+
+function toggle<T>(list: T[], v: T): T[] {
+  return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
+}
+
+export default function SearchForm({ cities, films }: Props) {
+  const today = new Date().toISOString().slice(0, 10);
+  const [city, setCity] = useState(cities.find((c) => c.toLowerCase().startsWith("istanbul")) ?? cities[0] ?? "");
+  const [movieId, setMovieId] = useState("");
+  const nowShowing = films.filter((f) => !f.presale);
+  const presale = films.filter((f) => f.presale);
+  const selectedFilm = films.find((f) => f.id === movieId);
+  const [date, setDate] = useState(today);
+  const [timeStart, setTimeStart] = useState("18:00");
+  const [timeEnd, setTimeEnd] = useState("23:59");
+  const [partySize, setPartySize] = useState(2);
+  const [prefs, setPrefs] = useState<RowRegion[]>([]);
+  const [sides, setSides] = useState<SeatSide[]>([]);
+  const [formats, setFormats] = useState<FormatCombo[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [result, setResult] = useState<SearchResult | null>(null);
+  const hasAnyFormat = FORMAT_OPTIONS.some((o) => isFormatAvailable(selectedFilm, o));
+
+  const onFilmChange = (id: string) => {
+    setMovieId(id);
+    const film = films.find((f) => f.id === id);
+    setFormats((cur) => cur.filter((v) => isFormatAvailable(film, FORMAT_OPTIONS.find((o) => o.value === v)!)));
+  };
+
+  const onSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoading(true);
+    setError(null);
+    setResult(null);
+    try {
+      const res = await fetch("/api/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          city,
+          movie: selectedFilm?.title ?? "",
+          movieId,
+          dates: date ? [date] : [],
+          timeRangeStart: timeStart,
+          timeRangeEnd: timeEnd,
+          partySize,
+          rowPreferences: prefs,
+          seatSides: sides,
+          formats,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Arama başarısız");
+      setResult(data as SearchResult);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <>
+      <form className="form" onSubmit={onSubmit}>
+        <div className="row">
+          <label>
+            <span>Şehir</span>
+            <select value={city} onChange={(e) => setCity(e.target.value)} required>
+              {cities.length === 0 && <option value="">(yüklenemedi)</option>}
+              {cities.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+          <label className="movie">
+            <span>Film</span>
+            <select value={movieId} onChange={(e) => onFilmChange(e.target.value)} required>
+              <option value="" disabled>
+                {films.length === 0 ? "(film listesi yüklenemedi)" : "Film seç…"}
+              </option>
+              {nowShowing.length > 0 && (
+                <optgroup label="Vizyonda">
+                  {nowShowing.map((f) => (
+                    <option key={f.id} value={f.id}>{f.title}</option>
+                  ))}
+                </optgroup>
+              )}
+              {presale.length > 0 && (
+                <optgroup label="Ön satışta">
+                  {presale.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.title}{f.releaseDate ? ` · ${f.releaseDate}` : ""}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          </label>
+        </div>
+        <div className="row">
+          <label>
+            <span>Tarih</span>
+            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          </label>
+          <label>
+            <span>Saat aralığı</span>
+            <div className="time-row">
+              <input type="time" value={timeStart} onChange={(e) => setTimeStart(e.target.value)} />
+              <span>→</span>
+              <input type="time" value={timeEnd} onChange={(e) => setTimeEnd(e.target.value)} />
+            </div>
+          </label>
+          <label>
+            <span>Kişi sayısı</span>
+            <input
+              type="number"
+              min={1}
+              max={12}
+              value={partySize}
+              onChange={(e) => setPartySize(parseInt(e.target.value) || 1)}
+              required
+            />
+          </label>
+        </div>
+        <div className="row">
+          <div className="field">
+            <span>Sıra (perdeye göre)</span>
+            <div className="pills">
+              {PREF_OPTIONS.map((p) => (
+                <button
+                  type="button"
+                  key={p.value}
+                  className={`pill ${prefs.includes(p.value) ? "active" : ""}`}
+                  onClick={() => setPrefs((cur) => toggle(cur, p.value))}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="field">
+            <span>Koltuk konumu (perdeye bakarken)</span>
+            <div className="pills">
+              {SIDE_OPTIONS.map((p) => (
+                <button
+                  type="button"
+                  key={p.value}
+                  className={`pill ${sides.includes(p.value) ? "active" : ""}`}
+                  onClick={() => setSides((cur) => toggle(cur, p.value))}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="field">
+            <span>Format</span>
+            <div className="pills">
+              {FORMAT_OPTIONS.map((o) => (
+                <button
+                  type="button"
+                  key={o.value}
+                  disabled={!isFormatAvailable(selectedFilm, o)}
+                  className={`pill ${formats.includes(o.value) ? "active" : ""}`}
+                  onClick={() => setFormats((cur) => toggle(cur, o.value))}
+                >
+                  {o.label}
+                </button>
+              ))}
+            </div>
+            {selectedFilm && !hasAnyFormat && (
+              <span className="note">Bu filmde altyazılı/dublajlı seans yok.</span>
+            )}
+          </div>
+        </div>
+        <p className="note">Seçim yapmadığın filtrelerde tüm seçenekler aranır. Birden fazla seçebilirsin.</p>
+        <div className="actions">
+          <button type="submit" className="go" disabled={loading}>
+            {loading ? "Aranıyor…" : "Yan yana koltuk ara"}
+          </button>
+          {loading && <span className="hint">Seansları ve koltuk planlarını topluyorum, 10-30 saniye sürebilir.</span>}
+        </div>
+      </form>
+      {error && (
+        <div className="error">
+          <strong>Hata:</strong> {error}
+        </div>
+      )}
+      {result && <ResultList result={result} />}
+      <style>{css}</style>
+    </>
+  );
+}
+
+const css = `
+.form {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+.row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 1rem;
+}
+.row label, .row .field {
+  display: flex;
+  flex-direction: column;
+  gap: .4rem;
+}
+.row label.movie { grid-column: span 2; }
+label > span, .field > span:first-child {
+  font-size: .85rem;
+  color: var(--text-dim);
+  font-weight: 500;
+}
+.note { color: var(--text-dim); font-size: .8rem; margin: 0; }
+input, select {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: .6rem .8rem;
+  border-radius: 8px;
+  font-size: .95rem;
+  width: 100%;
+}
+input:focus, select:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 0;
+  border-color: var(--accent);
+}
+.time-row { display: flex; align-items: center; gap: .5rem; }
+.time-row span { color: var(--text-dim); }
+.pills { display: flex; gap: .5rem; flex-wrap: wrap; }
+.pill {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  padding: .5rem 1rem;
+  border-radius: 999px;
+  font-size: .9rem;
+  transition: all .15s;
+}
+.pill.active {
+  background: var(--accent);
+  color: #0f1012;
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.pill:disabled { opacity: .3; cursor: not-allowed; }
+.actions { display: flex; align-items: center; gap: 1rem; margin-top: .5rem; }
+.go {
+  background: var(--accent);
+  color: #0f1012;
+  border: none;
+  border-radius: 999px;
+  padding: .8rem 1.6rem;
+  font-weight: 600;
+  font-size: .95rem;
+}
+.go:disabled { opacity: .5; cursor: wait; }
+.hint { color: var(--text-dim); font-size: .85rem; }
+.error {
+  margin-top: 1rem;
+  padding: 1rem;
+  background: rgba(224, 75, 75, .1);
+  border: 1px solid var(--danger);
+  color: #ffb4b4;
+  border-radius: 12px;
+}
+
+@media (max-width: 640px) {
+  .row label.movie { grid-column: span 1; }
+}
+`;
