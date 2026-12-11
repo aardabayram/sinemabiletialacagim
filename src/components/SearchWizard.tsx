@@ -147,7 +147,7 @@ export default function SearchWizard({cities,films,cinemas}:{cities:string[],fil
   const total=result?.matchedSessions??0,completed=result?.attemptedSessions??0,percent=total?Math.min(100,Math.round(completed/total*100)):0;
   const summary=[city||"Şehir seçilmedi",film?.title||"Film seçilmedi",first===last?pretty(first):pretty(first)+" – "+pretty(last),party+" kişi",zones.length?zones.length+" bölge":"Her bölge",hallTypes.length?hallTypes.length+" salon türü":"Tüm salonlar"];
   return <main className={styles.page}>
-    <header className={styles.nav}><div><h1 className={styles.brand}>Sinema Bileti Alacağım</h1><p className={styles.intro}>Paribu Cineverse'te şehir, film, gün ve saat aralığına göre <strong>yan yana boş koltukları</strong> tek seferde bulur.</p></div><a className={styles.classic} href="/">Klasik arama ↗</a></header>
+    <header className={styles.nav}><div><h1 className={styles.brand}>Sinema Bileti Alacağım</h1><p className={styles.intro}>Paribu Cineverse'te şehir, film, gün ve saat aralığına göre <strong>yan yana boş koltukları</strong> tek seferde bulur.</p></div></header>
     {done&&!loading?<section ref={resultsAnchor} tabIndex={-1} className={styles.results} aria-label="Arama sonuçları">
       <div className={styles.resultToolbar}>
         <div className={styles.resultOverview}><strong>{film?.title??result?.movieTitle??"Arama sonuçları"}</strong><div className={styles.resultMeta}><span>{city}</span><span>{first===last?pretty(first):pretty(first)+" – "+pretty(last)}</span><span>{start}–{end}</span><span>{party} kişi</span></div></div>

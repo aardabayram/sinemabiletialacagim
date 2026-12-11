@@ -1,13 +1,5 @@
-import type {Metadata} from "next";
-import {fetchCinemas,fetchFilms} from "@/lib/cineverse/client";
-import { listCities } from "@/lib/cineverse/filters";
-import SearchWizard from "@/components/SearchWizard";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-export const metadata:Metadata={title:"Sinema geceni planla | Sinema Bileti Alacağım"};
-
-export default async function Experience(){
-  const [cinemas,films]=await Promise.all([fetchCinemas().catch(()=>[]),fetchFilms(null).catch(()=>[])]);
-  const cities=listCities(cinemas);
-  return <SearchWizard cities={cities} films={films} cinemas={cinemas}/>;
+export default function ExperienceRedirect() {
+  redirect("/");
 }
