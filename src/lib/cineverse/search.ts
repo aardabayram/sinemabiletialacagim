@@ -1,6 +1,6 @@
 import { fetchCinemas, fetchFilms, fetchSessionDates, fetchShowtimes, fetchSeatMap, SeatQueryError } from "./client";
 import { newSession, CineverseAccessError } from "./http";
-import { normalizeText, shiftDate, timeMatches, trSort, cityKey } from "./filters";
+import { normalizeText, shiftDate, timeMatches, trSort, cityKey, isKnownCity, listCities } from "./filters";
 import { findAdjacentGroups, filterGroups, rankGroups } from "./seatFinder";
 import { matchesHall } from "./hallTypes";
 import type { Cinema, FormatCombo, SearchQuery, SearchResult, SearchResultSession, Showtime } from "./types";
@@ -30,11 +30,11 @@ export async function search(query: SearchQuery, options: { onUpdate?: (result: 
   const allCinemas = await fetchCinemas(session, [matchedFilm.id]);
   const cityLower = cityKey(query.city);
   const exact = allCinemas.filter(c => cityKey(c.city) === cityLower);
-  let cinemas = exact.length ? exact : allCinemas.filter(c => cityKey(c.city).includes(cityLower));
+  let cinemas = exact.length || isKnownCity(query.city) || !cityLower ? exact : allCinemas.filter(c => cityKey(c.city).includes(cityLower));
   if (cinemas.length === 0) {
     throw new Error(
       `"${matchedFilm.title}" ${query.city} için gösterimde değil. Gösterildiği şehirler: ${
-        [...new Set(allCinemas.map((c) => c.city))].sort().join(", ")
+        listCities(allCinemas).join(", ")
       }`,
     );
   }
