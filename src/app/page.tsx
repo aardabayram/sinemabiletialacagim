@@ -1,7 +1,7 @@
 import SearchForm from "@/components/SearchForm";
 import { fetchCinemas, fetchFilms } from "@/lib/cineverse/client";
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 export default async function Home() {
   const [cinemas, films] = await Promise.all([

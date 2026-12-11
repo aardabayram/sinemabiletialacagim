@@ -8,7 +8,14 @@
     "type": "git",
     "url": "https://github.com/aardabayram/sinemabiletialacagim.git"
   },
-  "keywords": ["mcp", "model-context-protocol", "cinema", "sinema", "paribu-cineverse", "nextjs"],
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "cinema",
+    "sinema",
+    "paribu-cineverse",
+    "nextjs"
+  ],
   "engines": {
     "node": ">=20"
   },
@@ -16,6 +23,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
+    "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "mcp": "tsx src/mcp/server.ts",
     "mcp:inspect": "npx @modelcontextprotocol/inspector tsx src/mcp/server.ts",
     "probe": "tsx scripts/probe.ts",
@@ -31,10 +40,12 @@
     "zod": "^3.23.8"
   },
   "devDependencies": {
+    "@opennextjs/cloudflare": "^1.21.0",
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "tsx": "^4.19.0",
-    "typescript": "^5.5.0"
+    "typescript": "^5.5.0",
+    "wrangler": "^4.173.1"
   }
 }

@@ -9,6 +9,9 @@ dist/
 .vscode/
 .idea/
 tsconfig.tsbuildinfo
+.open-next/
+.wrangler/
+.dev.vars*
 next-env.d.ts
 # Local MCP client config with machine-specific paths; see README for setup
 .mcp.json

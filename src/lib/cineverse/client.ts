@@ -202,6 +202,9 @@ export async function fetchSeatMap(
     throw new Error(`ticket step failed: HTTP ${page.status}`);
   }
   const $page = cheerio.load(page.body);
+  if ($page(".ticket-flow-2-option-card").length === 0) {
+    throw new Error("sitede bu seans için bilet satışı açık değil");
+  }
   const userSessionId = $page("[data-usersessionid]").first().attr("data-usersessionid")
     ?? extractAttrByRegex(page.body, "data-usersessionid");
   const antiforgery = $page('input[name="__RequestVerificationToken"]').first().attr("value")
