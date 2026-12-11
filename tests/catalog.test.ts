@@ -53,3 +53,16 @@ test("real Hunger Games canonical link is accepted instead of discarded",()=>{
  const index=catalogLinks('<a href="'+path+'">Açlık Oyunları: Hasatta Gündoğumu</a>');
  assert.equal(index.get("aclik oyunlari hasatta gundogumu")?.[0]?.path,path);
 });
+
+import {posterImageUrl} from "../src/lib/cineverse/posterUrl";
+test("actual Hunger Games CDN movie_posters URL works in booking, catalog and detail parsers",()=>{
+ const url="https://cdn-web.marsgate.tr/255//files/movie_posters/HO00008471_639300701440609677_aclik-oyunlari-hasatta-gundogumu.png";
+ const title="Açlık Oyunları: Hasatta Gündoğumu";
+ const path="/filmler/aclik-oyunlari-hasatta-gundogumu";
+ assert.equal(posterImageUrl(url),url);
+ assert.equal(parseFilms('<div id="film-test"><h2>'+title+'</h2><img data-src="'+url+'"></div>')[0]?.posterUrl,url);
+ assert.equal(catalogLinks('<a href="'+path+'"><img src="'+url+'" alt="'+title+'"></a>').get("aclik oyunlari hasatta gundogumu")?.[0]?.poster,url);
+ assert.equal(detailPoster('<meta property="og:image" content="'+url+'"><h1>'+title+'</h1>',title),url);
+ assert.equal(posterImageUrl("https://example.com/files/movie_posters/test.png"),undefined);
+ assert.equal(posterImageUrl("https://cdn-web.marsgate.tr/files/movie_posters/placeholder.png"),undefined);
+});

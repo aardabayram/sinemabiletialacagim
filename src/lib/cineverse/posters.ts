@@ -2,18 +2,12 @@ import * as cheerio from "cheerio";
 import type {Film} from "./types";
 import {fetchFilms,filmDetailPath,filmSlugPath,extractPoster} from "./client";
 import {normalizeText} from "./filters";
+import {posterImageUrl as imageUrl} from "./posterUrl";
 
 const base="https://www.paribucineverse.com";
 const key=(v:string)=>normalizeText(v).replace(/[^a-z0-9]+/g," ").trim();
 type CatalogEntry={path:string;poster?:string};
 type Catalog=Map<string,CatalogEntry[]>;
-const imageUrl=(raw?:string):string|undefined=>{
-  if(!raw)return undefined;
-  try{
-    const u=new URL(raw,base);
-    return u.protocol==="https:"&&/(?:^|\.)(?:marsgate\.tr|paribucineverse\.com)$/i.test(u.hostname)&&/\/(?:poster|posters|afis|afiş)\//i.test(decodeURIComponent(u.pathname))&&!/placeholder|no[-_]?image|default[-_]?poster/i.test(u.pathname)?u.href:undefined;
-  }catch{return undefined;}
-};
 export function catalogLinks(html:string):Catalog{
   const $=cheerio.load(html),entries:Catalog=new Map();
   $("a[href]").each((_,el)=>{

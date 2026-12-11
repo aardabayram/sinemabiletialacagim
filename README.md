@@ -26,10 +26,6 @@ Paribu Cineverse'te bilet bakmak için seans seans dolaşmaya gerek yok. Kaç ki
 - **Sadece filmi gösteren salonlar taranır:** Seçtiğiniz şehirde, seçtiğiniz filmi gösteren salonlara bakılır.
 - **Doğrudan bilet linki:** Her sonuç, sitedeki ilgili seansın bilet adımına götürür.
 
-Bütün filtreler çoklu seçimlidir. Hiçbir şey seçmezseniz o filtrede tüm seçenekler aranır.
-
-## Cine Seans güncellemesi
-
 - Türkçe alfabetik şehir ve film listeleri, arama kutuları, Ankara varsayılanı ve seçili şehrin hatırlanması.
 - İlk/son gün (dahil, 7 gün), gece yarısını geçen saat aralığı ve sinema seçimi.
 - Koltuk haritası, fiziksel boşluklar ve çiftli koltuklar, bilet kategorisi, 0–100 konum puanı.
@@ -37,9 +33,11 @@ Bütün filtreler çoklu seçimlidir. Hiçbir şey seçmezseniz o filtrede tüm 
 - Sinema ve seans sayısına uygulama kaynaklı bir üst sınır yoktur. Tüm eşleşmeler ve haritalar arka planda sırayla analiz edilir; kullanıcı gerçek ilerlemeyi görür ve tamamlandığında sonuçlar birlikte gösterilir. Orijinal biletleme akışı kullanılır; her haritadan sonra normal çıkış adresi bir kez çağrılır. Bu çağrı sunucu tarafında geçici oturumun kapatıldığını kanıtlamaz. Koltuk seçimi ya da ödeme yapılmaz. Site erişim veya istek kısıtlaması döndürürse tarama durur; diğer seanslar bilinmiyor olarak görünür.
 - MCP yanıtında puan ve fiyatlar da bulunur. Canlı fiyat ve haritalar anlık olup resmî siteden doğrulanmalıdır.
 
+Bütün filtreler çoklu seçimlidir. Hiçbir şey seçmezseniz o filtrede tüm seçenekler aranır.
+
 ## Yeni arama deneyimi
 
-`/deneyim` adresinde klasik aramadan bağımsız, altı adımlı deneysel arayüz: şehir, afişli film listesi, tarih/saat, kişi sayısı, 9 bölgeli koltuk tercihi, salon/format/sinema filtreleri. Afiş URL'si film verisinden okunur; bulunamazsa film adını gösteren yer tutucu kullanılır. Arama aynı API ve sonuç bileşenini kullanır.
+`/deneyim` adresinde klasik aramadan bağımsız, altı adımlı deneysel arayüz: şehir, afişli film listesi, tarih/saat, kişi sayısı, 9 bölgeli koltuk tercihi, salon/format/sinema filtreleri. Afişler film verisinden veya resmî film detay sayfasından okunur; bulunamazsa film adını gösteren yer tutucu kullanılır. Arama aynı API ve sonuç bileşenini kullanır.
 
 ## Kurulum
 

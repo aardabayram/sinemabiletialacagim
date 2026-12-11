@@ -1,4 +1,5 @@
 import * as cheerio from "cheerio";
+import {posterImageUrl} from "./posterUrl";
 import { normalizeText, cinemaCity } from "./filters";
 import { cineverseRequest, newSession, CineverseAccessError, type HttpSession } from "./http";
 import type { AudioLanguage, Cinema, Dimension, Film, SessionDate, Showtime, SeatMap, SeatRow, Seat, TicketPrice, TicketPreference, SeatIssue } from "./types";
@@ -125,13 +126,14 @@ export function extractPoster(el: ReturnType<cheerio.CheerioAPI>, $: cheerio.Che
   };
   collect(el);
   el.find("*").each((_,node)=>collect($(node)));
+  // Real poster directory takes priority over generic image hints.
+  for(const {value} of candidates){
+    const url=posterImageUrl(value);
+    if(url)return url;
+  }
   for(const {value,explicit} of candidates){
-    try{
-      const u=new URL(value.replace(/^url\(\s*["']?|["']?\s*\)$/g,""),"https://www.paribucineverse.com");
-      if(u.protocol!=="https:"||!/(?:^|\.)(?:marsgate\.tr|paribucineverse\.com)$/i.test(u.hostname))continue;
-      if(/placeholder|no[-_]?image|default[-_]?poster|\/assets\/.*(?:icon|logo)/i.test(u.pathname))continue;
-      if(/\/(?:poster|posters|afis|afiş)\//i.test(decodeURIComponent(u.pathname))||(explicit&&/\.(?:jpe?g|png|webp|avif)(?:$)/i.test(u.pathname)))return u.href;
-    }catch{}
+    const url=posterImageUrl(value,explicit);
+    if(url)return url;
   }
   return undefined;
 }
