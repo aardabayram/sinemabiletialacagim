@@ -39,6 +39,8 @@ Bütün filtreler çoklu seçimlidir. Hiçbir şey seçmezseniz o filtrede tüm 
 
 `/deneyim` adresinde klasik aramadan bağımsız, altı adımlı deneysel arayüz: şehir, afişli film listesi, tarih/saat, kişi sayısı, 9 bölgeli koltuk tercihi, salon/format/sinema filtreleri. Afişler film verisinden veya resmî film detay sayfasından okunur; bulunamazsa film adını gösteren yer tutucu kullanılır. Arama aynı API ve sonuç bileşenini kullanır.
 
+Yeni aramada şehirde satışta olan filmler ve filme ait sinemalar kaynak veriden alınır. Takvim yalnızca satışa açık gerçek seans günlerini seçilebilir gösterir; ön satış günleri işaretlenir. Salon/format seçenekleri seçilen tarih ve saatlerdeki seanslardan üretilir. Bu ön kontroller koltuk veya bilet işlemi yapmaz; veriler kısa süreli önbelleğe alınır ve nihai arama güncel seansları yeniden kontrol eder.
+
 ## Kurulum
 
 Gereksinim: **Node.js 20 veya üstü**.
