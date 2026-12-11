@@ -9,6 +9,7 @@ import { z } from "zod";
 import { search } from "../lib/cineverse/search";
 import { fetchCinemas } from "../lib/cineverse/client";
 import { trSort } from "../lib/cineverse/filters";
+import { HALL_OPTIONS, hallLabels, type HallType } from "../lib/cineverse/hallTypes";
 import type { RowRegion } from "../lib/cineverse/types";
 
 const FindSeatsInput = z.object({
@@ -35,6 +36,7 @@ const FindSeatsInput = z.object({
     .describe("Preferred row regions. Empty = no preference. Multi-select allowed."),
   seatSides: z.array(z.enum(["left", "center", "right"])).default([]),
   formats: z.array(z.enum(["2D-altyazili", "2D-dublaj", "3D-altyazili", "3D-dublaj"])).default([]),
+  hallTypes: z.array(z.custom<HallType>(v=>HALL_OPTIONS.some(o=>o.value===v))).default([]),
   cinemaIds: z.array(z.string()).default([]),
   ticketPreference: z.enum(["full","student","cinema-day","any"]).default("any"),
   orientation: z.enum(["bottom","top"]).default("bottom"),
@@ -81,6 +83,7 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
             items: { type: "string", enum: ["2D-altyazili", "2D-dublaj", "3D-altyazili", "3D-dublaj"] },
             description: "Seans formatı (çoklu seçim). Boşsa hepsi."
           },
+          hallTypes: {type:"array",items:{type:"string",enum:HALL_OPTIONS.map(o=>o.value)},description:"Salon türleri; boşsa tümü. standard yalnızca normal salonları seçer."},
           cinemaIds: { type: "array", items: {type:"string"} },
           ticketPreference: {type:"string",enum:["full","student","cinema-day","any"]},
           orientation: {type:"string",enum:["bottom","top"]},
@@ -111,6 +114,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
       rowPreferences: parsed.rowPreferences as RowRegion[],
       seatSides: parsed.seatSides,
       formats: parsed.formats,
+      hallTypes: parsed.hallTypes,
       cinemaIds: parsed.cinemaIds,
       ticketPreference: parsed.ticketPreference,
       orientation: parsed.orientation,
@@ -130,6 +134,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
         date: formatDate(s.showtime.dateStr),
         time: s.showtime.time,
         tech: s.showtime.hallTech,
+        hallTypes: hallLabels(s.showtime.hallTech,s.showtime.formatLabel),
         format: s.showtime.formatLabel,
         suggestedGroups: s.suggestedGroups.map((g) => ({
           row: g.row,

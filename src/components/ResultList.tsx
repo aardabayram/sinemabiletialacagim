@@ -2,6 +2,7 @@
 import { useRef, useState } from "react";
 import { trSort } from "@/lib/cineverse/filters";
 import { seatBlocks } from "@/lib/cineverse/seatLayout";
+import { hallLabels } from "@/lib/cineverse/hallTypes";
 import type { SearchResult, SearchResultSession, Showtime } from "@/lib/cineverse/types";
 
 interface Props {
@@ -67,7 +68,7 @@ export default function ResultList({ result }: Props) {
       </details>}
 
       {[{title:"Bilet türü veya kişi sayısı uygun olmayan seanslar",items:unavailable},{title:"Koltuk durumu doğrulanamayan seanslar",items:unresolved}].filter(group=>group.items.length).map(group=><details className="without" key={group.title}><summary>{group.title} ({group.items.length})</summary>
-        <ul>{group.items.map(s => <li key={keyOf(s)}><strong>{s.cinema.title}</strong> · {formatDate(s.showtime.dateStr)} {s.showtime.time} · {formatName(s.showtime)} · <a href={s.bookingUrl} target="_blank" rel="noopener noreferrer">Resmî sitede kontrol et</a>{issues.has(keyOf(s)) && <div className="dim">{issues.get(keyOf(s))?.message}</div>}</li>)}</ul>
+        <ul>{group.items.map(s => <li key={keyOf(s)}><strong>{s.cinema.title}</strong> · {formatDate(s.showtime.dateStr)} {s.showtime.time} · {formatName(s.showtime)} · {hallLabels(s.showtime.hallTech,s.showtime.formatLabel).join(" / ")} · <a href={s.bookingUrl} target="_blank" rel="noopener noreferrer">Resmî sitede kontrol et</a>{issues.has(keyOf(s)) && <div className="dim">{issues.get(keyOf(s))?.message}</div>}</li>)}</ul>
       </details>)}
 
       {result.errors.length > 0 && (
@@ -101,7 +102,7 @@ function SessionCard({ s }: { s: SearchResultSession }) {
       </header>
       <div className="meta">
         {formatName(s.showtime) && <span className="chip tech">{formatName(s.showtime)}</span>}
-        {s.showtime.hallTech && <span className="chip tech">{s.showtime.hallTech}</span>}
+        {hallLabels(s.showtime.hallTech,s.showtime.formatLabel).map(label=><span key={label} className="chip tech">{label}</span>)}
         <span className="chip">{s.seatMap.availableSeats} / {s.seatMap.totalSeats} uygun</span>
         {s.suggestedGroups[0]?.score !== undefined && <span className="chip tech">{s.suggestedGroups[0].score}/100</span>}
         {s.seatMap.ticketPrices?.filter(t => t.name === s.seatMap.ticketName).map(t => <span className="chip" key={t.name}>{t.name}: {t.price.toLocaleString("tr-TR",{style:"currency",currency:"TRY"})}/kişi</span>)}

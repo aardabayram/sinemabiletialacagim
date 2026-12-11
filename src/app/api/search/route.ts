@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { search } from "@/lib/cineverse/search";
+import { HALL_OPTIONS } from "@/lib/cineverse/hallTypes";
+import type { HallType } from "@/lib/cineverse/hallTypes";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -16,6 +18,7 @@ const Body = z.object({
   rowPreferences: z.array(z.enum(["front", "middle", "back"])).default([]),
   seatSides: z.array(z.enum(["left", "center", "right"])).default([]),
   formats: z.array(z.enum(["2D-altyazili", "2D-dublaj", "3D-altyazili", "3D-dublaj"])).default([]),
+  hallTypes: z.array(z.custom<HallType>(v=>HALL_OPTIONS.some(o=>o.value===v))).default([]),
   cinemaIds: z.array(z.string()).default([]),
   ticketPreference: z.enum(["full","student","cinema-day","any"]).default("full"),
   orientation: z.enum(["bottom","top"]).default("bottom"),
@@ -36,6 +39,7 @@ export async function POST(req: NextRequest) {
       rowPreferences: q.rowPreferences,
       seatSides: q.seatSides,
       formats: q.formats,
+      hallTypes: q.hallTypes,
       cinemaIds: q.cinemaIds,
       ticketPreference: q.ticketPreference,
       orientation: q.orientation,

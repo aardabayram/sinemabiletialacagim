@@ -100,6 +100,7 @@ npm run mcp:inspect
 | `timeRangeStart`, `timeRangeEnd` | `HH:MM` | En erken ve en geç seans saati. Varsayılan `00:00`–`23:59` |
 | `rowPreferences` | `front`, `middle`, `back` | Perdeye göre sıra bölgesi |
 | `seatSides` | `left`, `center`, `right` | Perdeye bakarken koltuk konumu |
+| `hallTypes` | `standard`, `imax`, `4dx`, `screenx`, `premium`, `skybox`, `goldclass`, `starium`, `d-box`, `other` | Salon türleri; boşsa tümü. Seans bazında koltuk sorgusundan önce filtrelenir. |
 | `formats` | `2D-altyazili`, `2D-dublaj`, `3D-altyazili`, `3D-dublaj` | Seans formatı |
 
 **`list_cities`**: Salonu olan şehirleri ve her şehirdeki salonları listeler.

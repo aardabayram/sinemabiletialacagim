@@ -150,7 +150,7 @@ export async function fetchShowtimes(
   const showtimes: Showtime[] = [];
   $(".ticket-flow-card-movie-item").each((_, cardEl) => {
     const $card = $(cardEl);
-    const hallTech = $card.find("[data-technologies]").first().attr("data-technologies") ?? undefined;
+    const cardTechnologies = $card.attr("data-technologies") ?? $card.find("[data-technologies]").first().attr("data-technologies");
     // Card headers look like "3D - ALTY :", "2D - DUB :", "2D :" or (special halls) "ALTY :".
     const formatLabel = $card.find(".ticket-flow-movie-subtitle").first().text()
       .replace(/\s+/g, " ").replace(/\s*:\s*$/, "").trim();
@@ -165,6 +165,7 @@ export async function fetchShowtimes(
       const cinemaCode = match[1] ?? "";
       const sessionId = match[2] ?? "";
       const time = $el.text().trim();
+      const hallTech = $el.attr("data-technologies") ?? $el.find("[data-technologies]").first().attr("data-technologies") ?? cardTechnologies ?? undefined;
       const dateStr = showtimeKey.slice(0, 8);
       showtimes.push({
         sessionId,

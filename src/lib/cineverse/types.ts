@@ -105,6 +105,7 @@ export interface SearchQuery {
   rowPreferences: RowRegion[];
   seatSides?: SeatSide[];
   formats?: FormatCombo[];
+  hallTypes?: import("./hallTypes").HallType[];
   cinemaIds?: string[];
   ticketPreference?: TicketPreference;
   orientation?: Orientation;

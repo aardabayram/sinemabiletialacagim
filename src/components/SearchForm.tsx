@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { dateRange, normalizeText, todayInTurkey, trSort } from "@/lib/cineverse/filters";
 import type { Cinema, Film, FormatCombo, SearchResult, RowRegion, SeatSide, TicketPreference } from "@/lib/cineverse/types";
 import ResultList from "./ResultList";
+import { HALL_OPTIONS, type HallType } from "@/lib/cineverse/hallTypes";
 
 interface Props {
   cities: string[];
@@ -67,6 +68,7 @@ export default function SearchForm({ cities, films, cinemas }: Props) {
   const [prefs, setPrefs] = useState<RowRegion[]>([]);
   const [sides, setSides] = useState<SeatSide[]>([]);
   const [formats, setFormats] = useState<FormatCombo[]>([]);
+  const [hallTypes, setHallTypes] = useState<HallType[]>([]);
   const [loading, setLoading] = useState(false);
   const activeSearch = useRef<AbortController | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -106,6 +108,7 @@ export default function SearchForm({ cities, films, cinemas }: Props) {
           rowPreferences: prefs,
           seatSides: sides,
           formats,
+          hallTypes,
         }),
       });
       if (!res.ok) { const data = await res.json(); throw new Error(data.error ?? "Arama başarısız"); }
@@ -260,6 +263,14 @@ export default function SearchForm({ cities, films, cinemas }: Props) {
             )}
           </div>
         </div>
+        <div className="field hall-field">
+          <span>Salon türü / ayrıcalıklı salonlar</span>
+          <div className="pills">
+            <button type="button" aria-pressed={!hallTypes.length} className={`pill ${hallTypes.length ? "" : "active"}`} onClick={()=>setHallTypes([])}>Tümü</button>
+            {HALL_OPTIONS.map(o=><button type="button" key={o.value} aria-pressed={hallTypes.includes(o.value)} className={`pill ${hallTypes.includes(o.value) ? "active" : ""}`} onClick={()=>setHallTypes(cur=>toggle(cur,o.value))}>{o.label}</button>)}
+          </div>
+          <p className="note">Birden fazla salon türü seçebilirsin. Sadece Standart seçilirse ayrıcalıklı salonlar hariç tutulur.</p>
+        </div>
         <p className="note">En fazla 7 gün seçilebilir. Seçilen tarih ve sinemalardaki tüm eşleşen seanslar listelenir. Koltuk planları sırayla analiz edilir.</p>
         <div className="actions">
           <button type="submit" className="go" disabled={loading}>
@@ -364,6 +375,7 @@ input:focus, select:focus {
 .time-row { display: flex; align-items: center; gap: .5rem; }
 .time-row span { color: var(--text-dim); }
 .pills { display: flex; gap: .5rem; flex-wrap: wrap; }
+.hall-field { display:grid; gap:.5rem; }
 .pill {
   background: var(--surface-2);
   border: 1px solid var(--border);

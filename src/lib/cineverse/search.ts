@@ -2,6 +2,7 @@ import { fetchCinemas, fetchFilms, fetchSessionDates, fetchShowtimes, fetchSeatM
 import { newSession, CineverseAccessError } from "./http";
 import { normalizeText, shiftDate, timeMatches, trSort } from "./filters";
 import { findAdjacentGroups, filterGroups, rankGroups } from "./seatFinder";
+import { matchesHall } from "./hallTypes";
 import type { Cinema, FormatCombo, SearchQuery, SearchResult, SearchResultSession, Showtime } from "./types";
 
 const BASE_URL = "https://www.paribucineverse.com";
@@ -78,6 +79,7 @@ export async function search(query: SearchQuery, options: { onUpdate?: (result: 
     const formats = query.formats ?? [];
     const filtered = [...new Map(showtimes.map(s => [s.cinemaCode + ':' + s.sessionId,s])).values()]
       .filter((s) => s.available)
+      .filter((s) => matchesHall(s.hallTech,s.formatLabel,query.hallTypes ?? []))
       .filter((s) => formats.length === 0
         || (s.dimension !== null && s.language !== null
           && formats.includes(`${s.dimension}-${s.language}` as FormatCombo)))

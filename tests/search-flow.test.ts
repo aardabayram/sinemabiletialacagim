@@ -98,3 +98,28 @@ test("SKY is an adult-ticket alias, SKY ÖĞRENCİ and SKYBOX 2 are not silently
     assert.equal(additions,1);
   }finally{globalThis.fetch=original;}
 });
+
+test("hall filter excludes special sessions before opening ticket steps",async()=>{
+  const original=globalThis.fetch;
+  let adds=0;
+  const standardHtml=sessionsHtml.replace(/data-session-available="true"/g,'data-session-available="true" data-technologies="standard"');
+  const mixed=standardHtml.replace('data-technologies="standard"','data-technologies="premium-cinema"');
+  globalThis.fetch=async(input)=>{
+    const path=new URL(String(input)).pathname;
+    if(path==="/Film/GetAllowedSalesFilmsByFilterView")return new Response(filmHtml);
+    if(path==="/Cinema/GetCinemaListsByFilter")return Response.json({Cinemas:[cinema]});
+    if(path==="/Film/GetFilmSessionDatesView")return new Response(dateHtml);
+    if(path==="/Film/GetFilmSessionsView")return new Response(mixed);
+    if(path.startsWith("/biletleme/"))return new Response(ticketHtml);
+    if(path==="/Ticketing/AddTicketWithConcession"){adds++;return Response.json({Result:0});}
+    if(path==="/Ticketing/BookingSeat")return new Response(seatsHtml);
+    if(path==="/")return new Response("home");
+    throw new Error("Unexpected path "+path);
+  };
+  try{
+    const result=await search({...query,hallTypes:["premium"]});
+    assert.equal(result.matchedSessions,1);
+    assert.equal(result.sessions[0]?.showtime.sessionId,"1");
+    assert.equal(adds,1);
+  }finally{globalThis.fetch=original;}
+});
