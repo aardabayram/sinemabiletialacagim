@@ -127,7 +127,7 @@ Paribu Cineverse'in herkese açık, belgelenmiş bir API'si yok. Araç, sitenin 
 3. `POST /Film/GetFilmSessionDatesView`: Filmin o salondaki gösterim günleri.
 4. `POST /Film/GetFilmSessionsView`: Seans saatleri ve formatları (`3D - ALTY`, `2D - DUB` gibi).
 5. Bilet adımı sayfası: Geçici oturum kimliği ve CSRF token'ı alınır.
-6. `POST /Ticketing/AddTicketWithConcession`: Koltuk planını açabilmek için bu geçici oturuma istenen kişi sayısında bilet eklenir. Koltuk seçilmez.
+6. `POST /Ticketing/AddTicketWithConcession` (form-urlencoded): Koltuk planını açabilmek için bu geçici oturuma istenen kişi sayısında bilet eklenir. Koltuk seçilmez.
 7. `POST /Ticketing/BookingSeat`: Koltuk planı HTML tablo olarak gelir.
 
 Koltuk planı ayrıştırıldıktan sonra her sırada ardışık boş koltuk pencereleri aranır. Bulunan gruplar sıraya ve konuma göre sınıflandırılır, filtrelenir, sıranın ortasına yakın olanlar öne alınır.

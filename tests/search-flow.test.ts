@@ -66,6 +66,35 @@ test("explicit insufficient-quantity and temporary errors remain distinct",async
     await assert.rejects(fetchSeatMap("1","1",undefined,2,"full"),(e:unknown)=>e instanceof SeatQueryError&&e.kind==="insufficient");
     resultCode=1;
     await assert.rejects(fetchSeatMap("1","1",undefined,2,"full"),(e:unknown)=>e instanceof SeatQueryError&&e.kind==="temporary");
-    assert.equal(adds,2);
+    resultCode=-999;
+    await assert.rejects(fetchSeatMap("1","1",undefined,2,"full"),(e:unknown)=>e instanceof SeatQueryError&&e.kind==="temporary");
+    assert.equal(adds,3);
+  }finally{globalThis.fetch=original;}
+});
+
+test("SKY is an adult-ticket alias, SKY ÖĞRENCİ and SKYBOX 2 are not silently chosen", async()=>{
+  const original=globalThis.fetch;
+  let additions=0;
+  const card=(code:string,name:string,price:number)=>`<div class="ticket-flow-2-option-card" data-tc="${code}" data-unit-price="${price}"><span class="ticket-flow-2-option-title">${name}</span><input data-max="4"></div>`;
+  globalThis.fetch=async(input,init)=>{
+    const path=new URL(String(input)).pathname;
+    if(path.startsWith("/biletleme/"))return new Response('<div data-usersessionid="test-session" data-cinemaid="0001" data-sessionid="1"></div><input name="__RequestVerificationToken" value="token">'+card("box","SKYBOX 2",10000)+card("student","SKY ÖĞRENCİ",20000)+card("sky","SKY",30000));
+    if(path==="/Ticketing/AddTicketWithConcession"){
+      additions++;
+      const params=new URLSearchParams(String(init?.body));
+      assert.equal(params.get("TicketTypes[0][TicketTypeCode]"),"sky");
+      assert.equal(params.get("TicketTypes[0][Qty]"),"2");
+      assert.equal(params.get("CinemaId"),"0001");
+      assert.equal(new Headers(init?.headers).get("Content-Type"),"application/x-www-form-urlencoded; charset=UTF-8");
+      return Response.json({Result:0});
+    }
+    if(path==="/Ticketing/BookingSeat")return new Response(seatsHtml);
+    if(path==="/")return new Response("home");
+    throw new Error("Unexpected path "+path);
+  };
+  try {
+    const map=await fetchSeatMap("1","1",undefined,2,"full");
+    assert.equal(map.ticketName,"SKY");
+    assert.equal(additions,1);
   }finally{globalThis.fetch=original;}
 });

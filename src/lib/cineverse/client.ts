@@ -225,6 +225,10 @@ export async function fetchSeatMap(
       /value="([^"]+)"/,
     );
   if (!userSessionId) throw new Error("userSessionId not found in ticket step HTML");
+  const actualCinemaId = bookingButton.attr("data-cinemaid") || cinemaCode;
+  const actualSessionId = bookingButton.attr("data-sessionid") || sessionId;
+  const sameId = (a:string,b:string) => a === b || (/^\d+$/.test(a) && /^\d+$/.test(b) && a.replace(/^0+(?=\d)/, "") === b.replace(/^0+(?=\d)/, ""));
+  if (!sameId(actualCinemaId,cinemaCode) || !sameId(actualSessionId,sessionId)) throw new SeatQueryError("unknown", "Bilet sayfasındaki sinema veya seans kimliği eşleşmiyor.");
   if (!antiforgery) throw new Error("antiforgery token not found");
   session.userSessionId = userSessionId;
   session.antiforgery = antiforgery;
@@ -251,7 +255,7 @@ export async function fetchSeatMap(
     const name = normalizeText(t.name);
     if (preference === "student") return /ogrenci/.test(name);
     if (preference === "cinema-day") return /sinema gunu/.test(name);
-    if (preference === "full") return /\b(tam|yetiskin|adult|full|standart|standard)\b/.test(name) && !/ogrenci|engelli|cocuk|65 yas|sinema gunu/.test(name);
+    if (preference === "full") return (/\b(tam|yetiskin|adult|full|standart|standard)\b/.test(name) || /^sky(?:\s+(?:2d|3d))?$/.test(name)) && !/ogrenci|engelli|cocuk|65 yas|sinema gunu/.test(name);
     return !/ogrenci|engelli|cocuk|65 yas/.test(name);
   }).sort((a,b) => a.price-b.price);
   const ticket = candidates.find(t => t.max === null || t.max >= partySize);
@@ -265,18 +269,18 @@ export async function fetchSeatMap(
     const addRes = await cineverseRequest(session, "/Ticketing/AddTicketWithConcession", {
       method: "POST",
       headers: {
-        "Content-Type": "application/json",
+        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
         "X-Requested-With": "XMLHttpRequest",
+        "X-TS-AJAX-Request": "true",
       },
       referer: `https://www.paribucineverse.com${ticketPath}`,
-      body: JSON.stringify({
-        CinemaId: cinemaCode,
-        SessionId: sessionId,
+      // Match the official site's jQuery form serialization, not JSON.
+      body: new URLSearchParams({
+        CinemaId: actualCinemaId,
+        SessionId: actualSessionId,
         UserSessionId: userSessionId,
-        TicketTypes: [{ TicketTypeCode: bestTc, Qty: partySize }],
-        Concessions: [],
-        Barcodes: [],
-        BarcodesWithAreas: [],
+        "TicketTypes[0][TicketTypeCode]": bestTc,
+        "TicketTypes[0][Qty]": String(partySize),
       }),
     });
     if (addRes.status !== 200) {
@@ -290,21 +294,22 @@ export async function fetchSeatMap(
     }
     if (String(addJson.Result) !== "0") {
       if (String(addJson.Result) === "8") throw new SeatQueryError("insufficient", `Site, seçilen türde ${partySize} kişilik bilet veremedi. Bu durum salonun tamamen dolu olduğunu göstermez.`);
-      if (String(addJson.Result) === "1") throw new SeatQueryError("temporary", "Biletleme isteği site tarafından reddedildi. Koltuk durumu doğrulanamadı. Resmî siteden kontrol edilebilir.");
+      if (["1","-999"].includes(String(addJson.Result))) throw new SeatQueryError("temporary", `${ticket.name} · ${partySize} kişi: ${addJson.ErrorDescription || "Biletleme isteği site tarafından reddedildi."} (Sonuç: ${String(addJson.Result)}) Koltuk durumu doğrulanamadı.`);
       throw new SeatQueryError("unknown", `Biletleme yanıtı (${String(addJson.Result)}): ${addJson.ErrorDescription ?? "Koltuk durumu doğrulanamadı."}`);
     }
 
     const bookingBody = new URLSearchParams();
-    bookingBody.append("CinemaCode", cinemaCode);
-    bookingBody.append("SessionId", sessionId);
+    bookingBody.append("CinemaCode", actualCinemaId);
+    bookingBody.append("SessionId", actualSessionId);
     bookingBody.append("UserSessionId", userSessionId);
     const seatRes = await cineverseRequest(session, "/Ticketing/BookingSeat", {
       method: "POST",
       headers: {
         "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
         "X-Requested-With": "XMLHttpRequest",
+        "X-TS-AJAX-Request": "true",
       },
-      referer: `https://www.paribucineverse.com/biletleme/~step~seat~code~${cinemaCode}~session~${sessionId}~user~${userSessionId}`,
+      referer: `https://www.paribucineverse.com/biletleme/~step~seat~code~${actualCinemaId}~session~${actualSessionId}~user~${userSessionId}`,
       body: bookingBody,
     });
     if (seatRes.status !== 200) {
