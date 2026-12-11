@@ -28,6 +28,15 @@ Paribu Cineverse'te bilet bakmak için seans seans dolaşmaya gerek yok. Kaç ki
 
 Bütün filtreler çoklu seçimlidir. Hiçbir şey seçmezseniz o filtrede tüm seçenekler aranır.
 
+## Cine Seans güncellemesi
+
+- Türkçe alfabetik şehir ve film listeleri, arama kutuları, Ankara varsayılanı ve seçili şehrin hatırlanması.
+- İlk/son gün (dahil, 7 gün), gece yarısını geçen saat aralığı ve sinema seçimi.
+- Koltuk haritası, fiziksel boşluklar ve çiftli koltuklar, bilet kategorisi, 0–100 konum puanı.
+- Seans kartlarında seçili bilet türünün fiyatı ve puan/fiyat/saat/sinema/uygun koltuk sıralaması.
+- Sinema ve seans sayısına uygulama kaynaklı bir üst sınır yoktur. Tüm eşleşmeler ve haritalar arka planda sırayla analiz edilir; kullanıcı gerçek ilerlemeyi görür ve tamamlandığında sonuçlar birlikte gösterilir. Orijinal biletleme akışı kullanılır; her haritadan sonra normal çıkış adresi bir kez çağrılır. Bu çağrı sunucu tarafında geçici oturumun kapatıldığını kanıtlamaz. Koltuk seçimi ya da ödeme yapılmaz. Site erişim veya istek kısıtlaması döndürürse tarama durur; diğer seanslar bilinmiyor olarak görünür.
+- MCP yanıtında puan ve fiyatlar da bulunur. Canlı fiyat ve haritalar anlık olup resmî siteden doğrulanmalıdır.
+
 ## Kurulum
 
 Gereksinim: **Node.js 20 veya üstü**.
@@ -92,8 +101,6 @@ npm run mcp:inspect
 | `rowPreferences` | `front`, `middle`, `back` | Perdeye göre sıra bölgesi |
 | `seatSides` | `left`, `center`, `right` | Perdeye bakarken koltuk konumu |
 | `formats` | `2D-altyazili`, `2D-dublaj`, `3D-altyazili`, `3D-dublaj` | Seans formatı |
-| `maxCinemas` | sayı | En fazla kaç salon taranacağı. Varsayılan: hepsi |
-| `maxSessionsPerCinema` | sayı | Salon başına en fazla kaç seans taranacağı. Varsayılan: 6 |
 
 **`list_cities`**: Salonu olan şehirleri ve her şehirdeki salonları listeler.
 
@@ -120,7 +127,7 @@ Paribu Cineverse'in herkese açık, belgelenmiş bir API'si yok. Araç, sitenin 
 3. `POST /Film/GetFilmSessionDatesView`: Filmin o salondaki gösterim günleri.
 4. `POST /Film/GetFilmSessionsView`: Seans saatleri ve formatları (`3D - ALTY`, `2D - DUB` gibi).
 5. Bilet adımı sayfası: Geçici oturum kimliği ve CSRF token'ı alınır.
-6. `POST /Ticketing/AddTicketWithConcession`: Koltuk planını açabilmek için bu geçici oturuma 1 adet bilet tipi eklenir. Koltuk seçilmez.
+6. `POST /Ticketing/AddTicketWithConcession` (form-urlencoded): Koltuk planını açabilmek için bu geçici oturuma istenen kişi sayısında bilet eklenir. Koltuk seçilmez.
 7. `POST /Ticketing/BookingSeat`: Koltuk planı HTML tablo olarak gelir.
 
 Koltuk planı ayrıştırıldıktan sonra her sırada ardışık boş koltuk pencereleri aranır. Bulunan gruplar sıraya ve konuma göre sınıflandırılır, filtrelenir, sıranın ortasına yakın olanlar öne alınır.
@@ -175,7 +182,7 @@ Deploy bittiğinde `https://sinemabiletialacagim.<hesabınız>.workers.dev` adre
 ## Sınırlamalar
 
 - **Resmî bir API değil.** Site yapısını değiştirirse araç bozulabilir.
-- **Tarama sırayla yapılır.** Her seansın koltuk planı için 3 istek gider. Çok sayıda salon ve seans taramak birkaç saniyeden uzun sürebilir. Web arayüzü bu yüzden şehir başına 4 salon, salon başına 4 seansla sınırlıdır.
+- **Tarama sırayla yapılır.** Her seansın koltuk planı için 3 istek gider. Çok sayıda salon ve seans taramak birkaç saniyeden uzun sürebilir. Web arayüzü arama sırasında ilerlemeyi, bitince sonuçları gösterir; Durdur düğmesi sonraki sepetlerin açılmasını durdurur. Barındırma sağlayıcısının süre ve istek sınırları geçerlidir.
 - **Özel salonlarda format bilgisi eksik.** ScreenX gibi salonlarda seans etiketinde 2D/3D yazmıyor. Format filtresi seçiliyken bu seanslar sonuçlara girmez.
 - **Şehir adları tutarsız.** Site aynı şehri farklı yazımlarla listeleyebiliyor (`İstanbul`, `İSTANBUL`, `Istanbul/Anadolu` gibi).
 - **Bölgeler yaklaşık.** Ön/orta/arka ve sol/orta/sağ, salonun sıra ve sütun sayısının üçe bölünmesiyle belirlenir.

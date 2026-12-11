@@ -1,4 +1,5 @@
 import SearchForm from "@/components/SearchForm";
+import { trSort } from "@/lib/cineverse/filters";
 import { fetchCinemas, fetchFilms } from "@/lib/cineverse/client";
 
 export const dynamic = "force-dynamic";
@@ -8,7 +9,7 @@ export default async function Home() {
     fetchCinemas().catch(() => []),
     fetchFilms(null).catch(() => []),
   ]);
-  const cities = [...new Set(cinemas.map((c) => c.city))].sort();
+  const cities = [...new Set(cinemas.map((c) => c.city))].sort(trSort);
   return (
     <main className="page">
       <header className="hero">
@@ -18,7 +19,7 @@ export default async function Home() {
           <strong>yan yana boş koltukları</strong> tek seferde bulur.
         </p>
       </header>
-      <SearchForm cities={cities} films={films} />
+      <SearchForm cities={cities} films={films} cinemas={cinemas} />
       <footer className="foot">
         <p>
           Veri kaynağı: paribucineverse.com. Resmî değildir. Bilet için her zaman

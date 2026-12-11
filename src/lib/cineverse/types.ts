@@ -56,6 +56,8 @@ export interface Seat {
   occupied: boolean;
   handicapped: boolean;
   loveseat: boolean;
+  pairId?: string;
+  state?: "free" | "occupied" | "other" | "unknown";
 }
 
 export interface SeatRow {
@@ -70,7 +72,15 @@ export interface SeatMap {
   totalSeats: number;
   occupiedSeats: number;
   availableSeats: number;
+  ticketPrices?: TicketPrice[];
+  ticketName?: string;
+  capturedAt?: string;
+  orientation?: Orientation;
 }
+
+export interface TicketPrice { name: string; price: number; restricted: boolean; }
+export type TicketPreference = "full" | "student" | "cinema-day" | "any";
+export type Orientation = "bottom" | "top";
 
 export interface SeatGroup {
   row: string;
@@ -79,6 +89,7 @@ export interface SeatGroup {
   label: string;
   region: "front" | "middle" | "back";
   side: SeatSide;
+  score?: number;
 }
 
 export type RowRegion = "front" | "middle" | "back";
@@ -94,16 +105,26 @@ export interface SearchQuery {
   rowPreferences: RowRegion[];
   seatSides?: SeatSide[];
   formats?: FormatCombo[];
-  maxCinemas?: number;
-  maxSessionsPerCinema?: number;
+  cinemaIds?: string[];
+  ticketPreference?: TicketPreference;
+  orientation?: Orientation;
 }
 
-export interface SearchResultSession {
+export interface SessionMatch {
   cinema: Cinema;
   showtime: Showtime;
+  bookingUrl: string;
+}
+
+export interface SearchResultSession extends SessionMatch {
   seatMap: SeatMap;
   suggestedGroups: SeatGroup[];
-  bookingUrl: string;
+}
+
+export interface SeatIssue {
+  sessionKey: string;
+  kind: "ticket-unavailable" | "insufficient" | "temporary" | "unknown";
+  message: string;
 }
 
 export interface SearchResult {
@@ -112,4 +133,9 @@ export interface SearchResult {
   partySize: number;
   sessions: SearchResultSession[];
   errors: Array<{ where: string; message: string }>;
+  matchedSessions?: number;
+  matches?: SessionMatch[];
+  seatIssues?: SeatIssue[];
+  attemptedSessions?: number;
+  scanStopped?: string;
 }

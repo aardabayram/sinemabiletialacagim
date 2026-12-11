@@ -1,11 +1,12 @@
-import { fetchCinemas, fetchFilms, fetchSessionDates, fetchShowtimes, fetchSeatMap } from "./client";
-import { newSession } from "./http";
+import { fetchCinemas, fetchFilms, fetchSessionDates, fetchShowtimes, fetchSeatMap, SeatQueryError } from "./client";
+import { newSession, CineverseAccessError } from "./http";
+import { normalizeText, shiftDate, timeMatches, trSort } from "./filters";
 import { findAdjacentGroups, filterGroups, rankGroups } from "./seatFinder";
 import type { Cinema, FormatCombo, SearchQuery, SearchResult, SearchResultSession, Showtime } from "./types";
 
 const BASE_URL = "https://www.paribucineverse.com";
 
-export async function search(query: SearchQuery): Promise<SearchResult> {
+export async function search(query: SearchQuery, options: { onUpdate?: (result: SearchResult) => void; signal?: AbortSignal } = {}): Promise<SearchResult> {
   const errors: SearchResult["errors"] = [];
   const session = newSession();
 
@@ -26,12 +27,9 @@ export async function search(query: SearchQuery): Promise<SearchResult> {
 
   // 2. Only cinemas that actually screen this film, narrowed to the city
   const allCinemas = await fetchCinemas(session, [matchedFilm.id]);
-  const cityLower = query.city.trim().toLowerCase();
-  let cinemas = allCinemas.filter((c) =>
-    c.city.toLowerCase() === cityLower
-    || c.city.toLowerCase().includes(cityLower)
-    || cityLower.includes(c.city.toLowerCase()),
-  );
+  const cityLower = normalizeText(query.city);
+  const exact = allCinemas.filter(c => normalizeText(c.city) === cityLower);
+  let cinemas = exact.length ? exact : allCinemas.filter(c => normalizeText(c.city).includes(cityLower));
   if (cinemas.length === 0) {
     throw new Error(
       `"${matchedFilm.title}" ${query.city} için gösterimde değil. Gösterildiği şehirler: ${
@@ -39,55 +37,74 @@ export async function search(query: SearchQuery): Promise<SearchResult> {
       }`,
     );
   }
-  if (query.maxCinemas) cinemas = cinemas.slice(0, query.maxCinemas);
+  if (query.cinemaIds?.length) cinemas = cinemas.filter(c => query.cinemaIds!.includes(c.id));
+  cinemas.sort((a,b) => trSort(a.title,b.title));
 
   // 3. For each cinema → dates in query → showtimes in time range → seat map
   const resultSessions: SearchResultSession[] = [];
   const [tStart, tEnd] = [parseTimeToMinutes(query.timeRangeStart), parseTimeToMinutes(query.timeRangeEnd)];
-  const maxSessionsPerCinema = query.maxSessionsPerCinema ?? 6;
+  const candidates: Array<{ cinema: Cinema; st: Showtime }> = [];
+  const requestedDays = new Set(query.dates.map(d => shiftDate(d,0).replace(/-/g,"")));
 
   for (const cinema of cinemas) {
+    if (options.signal?.aborted) break;
     let dates: string[] = [];
     try {
       const avail = await fetchSessionDates(matchedFilm.id, cinema.id, session);
       const availSet = new Set(avail.map((d) => d.date));
-      dates = query.dates.filter((d) => availSet.has(d));
+      const wanted = new Set(query.dates.flatMap(d => [d, shiftDate(d,-1)]));
+      dates = [...wanted].filter(d => availSet.has(d)).sort();
       if (dates.length === 0 && query.dates.length === 0) {
         // No specific dates → take all available
         dates = avail.map((d) => d.date);
       }
     } catch (e) {
+      if (e instanceof CineverseAccessError) throw e;
       errors.push({ where: `dates@${cinema.title}`, message: String(e) });
       continue;
     }
 
     const showtimes: Showtime[] = [];
     for (const date of dates) {
+      if (options.signal?.aborted) break;
       try {
         const st = await fetchShowtimes(matchedFilm.id, cinema.id, date, session);
         showtimes.push(...st);
       } catch (e) {
+        if (e instanceof CineverseAccessError) throw e;
         errors.push({ where: `sessions@${cinema.title}/${date}`, message: String(e) });
       }
     }
     const formats = query.formats ?? [];
-    const filtered = showtimes
+    const filtered = [...new Map(showtimes.map(s => [s.cinemaCode + ':' + s.sessionId,s])).values()]
       .filter((s) => s.available)
       .filter((s) => formats.length === 0
         || (s.dimension !== null && s.language !== null
           && formats.includes(`${s.dimension}-${s.language}` as FormatCombo)))
       .filter((s) => {
         const minutes = parseShowtimeKeyMinutes(s.showtimeKey);
-        return minutes >= tStart && minutes <= tEnd;
+        return (requestedDays.size === 0 || requestedDays.has(s.dateStr)) && timeMatches(minutes,tStart,tEnd);
       })
-      .slice(0, maxSessionsPerCinema);
-
-    for (const st of filtered) {
+      .sort((a,b) => a.showtimeKey.localeCompare(b.showtimeKey));
+    candidates.push(...filtered.map(st => ({ cinema, st })));
+  }
+  candidates.sort((a,b) => a.st.showtimeKey.localeCompare(b.st.showtimeKey) || trSort(a.cinema.title,b.cinema.title));
+  const matches = candidates.map(({cinema,st}) => ({cinema,showtime:st,bookingUrl:BASE_URL+st.bookingHref}));
+  const state: SearchResult = {
+    movieId: matchedFilm.id, movieTitle: matchedFilm.title || matchedFilm.id, partySize:query.partySize,
+    sessions: resultSessions, errors, matches, matchedSessions: matches.length, attemptedSessions:0, seatIssues:[]
+  };
+  const publish = () => options.onUpdate?.(state);
+  publish();
+  for (const {cinema,st} of candidates) {
+      if (options.signal?.aborted) { state.scanStopped = "Tarama kullanıcı tarafından durduruldu."; break; }
+      state.attemptedSessions = (state.attemptedSessions ?? 0)+1;
       try {
-        const seatMap = await fetchSeatMap(st.cinemaCode, st.sessionId, newSession());
-        const groups = findAdjacentGroups(seatMap, query.partySize);
+        const seatMap = await fetchSeatMap(st.cinemaCode, st.sessionId, newSession(), query.partySize, query.ticketPreference ?? "any");
+        seatMap.orientation = query.orientation ?? "bottom";
+        const groups = findAdjacentGroups(seatMap, query.partySize, query.orientation);
         const preferred = filterGroups(groups, query.rowPreferences, query.seatSides ?? []);
-        const ranked = rankGroups(preferred, seatMap, query.rowPreferences);
+        const ranked = rankGroups(preferred, seatMap, query.rowPreferences, query.orientation);
         resultSessions.push({
           cinema,
           showtime: st,
@@ -96,21 +113,19 @@ export async function search(query: SearchQuery): Promise<SearchResult> {
           bookingUrl: BASE_URL + st.bookingHref,
         });
       } catch (e) {
-        errors.push({
-          where: `seats@${cinema.title}/${st.showtimeKey}`,
-          message: String(e),
-        });
+        if (e instanceof SeatQueryError) {
+          state.seatIssues!.push({sessionKey:st.cinemaCode+":"+st.sessionId,kind:e.kind,message:e.message});
+        } else {
+          errors.push({ where: `seats@${cinema.title}/${st.showtimeKey}`, message: e instanceof Error ? e.message : String(e) });
+        }
+        if (e instanceof CineverseAccessError) { state.scanStopped = e.message + " Tarama durduruldu."; break; }
+      } finally {
+        publish();
       }
-    }
   }
 
-  return {
-    movieId: matchedFilm.id,
-    movieTitle: matchedFilm.title || matchedFilm.id,
-    partySize: query.partySize,
-    sessions: resultSessions,
-    errors,
-  };
+  publish();
+  return state;
 }
 
 function parseTimeToMinutes(hhmm: string): number {
@@ -120,7 +135,7 @@ function parseTimeToMinutes(hhmm: string): number {
 
 function parseShowtimeKeyMinutes(key: string): number {
   // showtimeKey = YYYYMMDDHHMMSS → extract HH, MM
-  if (key.length < 12) return 0;
+  if (key.length < 12) return NaN;
   const hh = parseInt(key.slice(8, 10), 10);
   const mm = parseInt(key.slice(10, 12), 10);
   return hh * 60 + mm;
