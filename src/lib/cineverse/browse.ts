@@ -41,7 +41,7 @@ export async function browseCity(city:string):Promise<{films:Film[]}>{
         }
       }
     }
-    return {films:[...byId.values()].filter(f=>f.title).sort((a,b)=>Number(a.presale)-Number(b.presale)||trSort(a.title,b.title))};
+    return {films:[...byId.values()].filter(f=>f.title).sort((a,b)=>Number(b.presale)-Number(a.presale)||trSort(a.title,b.title))};
   });
 }
 export async function browseFilm(city:string,filmId:string):Promise<FilmAvailability>{

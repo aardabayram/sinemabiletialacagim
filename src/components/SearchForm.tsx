@@ -160,19 +160,19 @@ export default function SearchForm({ cities, films, cinemas }: Props) {
               <option value="" disabled>
                 {films.length === 0 ? "(film listesi yüklenemedi)" : "Film seç…"}
               </option>
-              {nowShowing.length > 0 && (
-                <optgroup label="Vizyonda">
-                  {nowShowing.map((f) => (
-                    <option key={f.id} value={f.id}>{f.title}</option>
-                  ))}
-                </optgroup>
-              )}
               {presale.length > 0 && (
                 <optgroup label="Ön satışta">
                   {presale.map((f) => (
                     <option key={f.id} value={f.id}>
                       {f.title}{f.releaseDate ? ` · ${f.releaseDate}` : ""}
                     </option>
+                  ))}
+                </optgroup>
+              )}
+              {nowShowing.length > 0 && (
+                <optgroup label="Vizyonda">
+                  {nowShowing.map((f) => (
+                    <option key={f.id} value={f.id}>{f.title}</option>
                   ))}
                 </optgroup>
               )}

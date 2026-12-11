@@ -92,7 +92,7 @@ export default function SearchWizard({cities,films,cinemas}:{cities:string[],fil
   const cityData=useBrowse<CityAvailability>(city?browseUrl("city",city):null);
   const localFilms=(cityData.data?.films??[]).map(f=>({...films.find(g=>g.id===f.id),...f,posterUrl:f.posterUrl??films.find(g=>g.id===f.id)?.posterUrl}));
   const film=localFilms.find(f=>f.id===movieId);
-  const filmList=localFilms.filter(f=>normalizeText(f.title).includes(normalizeText(filmQuery))).sort((a,b)=>Number(a.presale)-Number(b.presale)||trSort(a.title,b.title));
+  const filmList=localFilms.filter(f=>normalizeText(f.title).includes(normalizeText(filmQuery))).sort((a,b)=>Number(b.presale)-Number(a.presale)||trSort(a.title,b.title));
   useEffect(()=>{if(step===1)for(const f of localFilms)if(!f.posterUrl)requestPoster(f.id);},[step,cityData.data]);
   const filmData=useBrowse<FilmAvailability>(city&&movieId?browseUrl("film",city,{film:movieId}):null);
   const published=filmData.data?.publishedDays??[];
@@ -147,7 +147,7 @@ export default function SearchWizard({cities,films,cinemas}:{cities:string[],fil
   const total=result?.matchedSessions??0,completed=result?.attemptedSessions??0,percent=total?Math.min(100,Math.round(completed/total*100)):0;
   const summary=[city||"Şehir seçilmedi",film?.title||"Film seçilmedi",first===last?pretty(first):pretty(first)+" – "+pretty(last),party+" kişi",zones.length?zones.length+" bölge":"Her bölge",hallTypes.length?hallTypes.length+" salon türü":"Tüm salonlar"];
   return <main className={styles.page}>
-    <header className={styles.nav}><div><h1 className={styles.brand}>Sinema Bileti Alacağım</h1><p className={styles.intro}>Uygun seansları ve yan yana koltukları bul.</p></div><a className={styles.classic} href="/">Klasik arama ↗</a></header>
+    <header className={styles.nav}><div><h1 className={styles.brand}>Sinema Bileti Alacağım</h1><p className={styles.intro}>Paribu Cineverse'te şehir, film, gün ve saat aralığına göre <strong>yan yana boş koltukları</strong> tek seferde bulur.</p></div><a className={styles.classic} href="/">Klasik arama ↗</a></header>
     {done&&!loading?<section ref={resultsAnchor} tabIndex={-1} className={styles.results} aria-label="Arama sonuçları">
       <div className={styles.resultToolbar}>
         <div className={styles.resultOverview}><strong>{film?.title??result?.movieTitle??"Arama sonuçları"}</strong><div className={styles.resultMeta}><span>{city}</span><span>{first===last?pretty(first):pretty(first)+" – "+pretty(last)}</span><span>{start}–{end}</span><span>{party} kişi</span></div></div>
