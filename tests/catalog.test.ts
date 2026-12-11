@@ -33,3 +33,12 @@ test("exact screenshot aliases and official side labels",()=>{
   assert.equal(cinemaCity("İstanbul","",undefined,"İstanbul Avrupa"),"İstanbul Avrupa");
   assert.equal(cinemaCity("İstanbul","Belirsiz adres"),"İstanbul");
 });
+
+import {catalogLinks,detailPoster} from "../src/lib/cineverse/posters";
+test("match official detail links by title and reject mismatched details",()=>{
+ const p="https://cdn-web.marsgate.tr/300/Files/POSTER/Test.jpg";
+ const index=catalogLinks('<a href="/aksiyon-filmleri/test-filmi-izle">Test Film</a>');
+ assert.equal(index.get("test film")?.[0]?.path,"/aksiyon-filmleri/test-filmi-izle");
+ assert.equal(detailPoster('<meta property="og:image" content="'+p+'"><h2>Test Film</h2>',"Test Film"),p);
+ assert.equal(detailPoster('<meta property="og:image" content="'+p+'"><h2>Other Film</h2>',"Test Film"),undefined);
+});

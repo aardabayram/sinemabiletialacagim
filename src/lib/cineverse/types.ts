@@ -16,6 +16,7 @@ export interface Film {
   title: string;
   presale: boolean;
   posterUrl?: string;
+  detailPath?: string;
   releaseDate: string;
   formats: string[];
 }
