@@ -98,16 +98,23 @@ npm run mcp:inspect
 | Parametre | Tür | Açıklama |
 | --- | --- | --- |
 | `city` | metin, **zorunlu** | Şehir adı, kısmi eşleşme yapılır (`Ankara`, `İstanbul`) |
-| `movie` | metin, **zorunlu** | Film adı ya da bir kısmı (`avengers`, `aile arasında`) |
+| `movie` / `movieId` | metin, **birisi zorunlu** | Film adı veya `list_films` ile alınmış kesin film kimliği |
 | `partySize` | 1–12, **zorunlu** | Kişi sayısı |
 | `dates` | `YYYY-MM-DD` listesi | Boş bırakılırsa satıştaki tüm günler |
 | `timeRangeStart`, `timeRangeEnd` | `HH:MM` | En erken ve en geç seans saati. Varsayılan `00:00`–`23:59` |
 | `rowPreferences` | `front`, `middle`, `back` | Perdeye göre sıra bölgesi |
 | `seatSides` | `left`, `center`, `right` | Perdeye bakarken koltuk konumu |
+| `seatZones` | `front-left`, `middle-center`, `back-right` vb. | Dokuz bölgeden çoklu kesin seçim; sıra ve yatay konum filtreleriyle birlikte çalışır. |
 | `hallTypes` | `standard`, `imax`, `4dx`, `screenx`, `premium`, `skybox`, `goldclass`, `starium`, `d-box`, `other` | Salon türleri; boşsa tümü. Seans bazında koltuk sorgusundan önce filtrelenir. |
 | `formats` | `2D-altyazili`, `2D-dublaj`, `3D-altyazili`, `3D-dublaj` | Seans formatı |
 
-**`list_cities`**: Salonu olan şehirleri ve her şehirdeki salonları listeler.
+**`list_cities`**: Salonu olan şehirleri ve her şehirdeki salonları kimlikleriyle listeler.
+
+**`list_films`** (`city`): Şehirdeki filmler, film kimlikleri ve ön satış bilgisi.
+
+**`get_film_availability`** (`city`, `movieId`): Filmi gösteren sinemalar ve yayınlanmış iş günü tarihleri.
+
+**`list_showtimes`** (`city`, `movieId`, `first`, `last`, isteğe bağlı `timeRangeStart`, `timeRangeEnd`): En fazla 7 gün için gerçek seans tarihi, saat, salon türü ve format. Bu üç keşif aracı bilet sepeti açmaz ve web arayüzüyle ortak veri katmanını kullanır.
 
 Örnek istek:
 

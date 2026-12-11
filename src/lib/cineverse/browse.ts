@@ -14,7 +14,7 @@ function cached<T>(key:string,ttl:number,load:()=>Promise<T>):Promise<T>{
   const value=load().catch(e=>{if(cache.get(key)?.value===value)cache.delete(key);throw e;});
   cache.set(key,{expires:Date.now()+ttl,value});return value;
 }
-const inCity=(c:Cinema,city:string)=>cityKey(c.city)===cityKey(city);
+const inCity=(c:Cinema,city:string)=>cityKey(city)==="istanbul"?cityKey(c.city).startsWith("istanbul"):cityKey(c.city)===cityKey(city);
 const uniqueCinemas=(list:Cinema[])=>[...new Map(list.map(c=>[c.id,c])).values()];
 const validDay=(d:string)=>{try{return shiftDate(d,0)===d;}catch{return false;}};
 const daysFor=(filmId:string,cinemaId:string)=>cached("days:"+filmId+":"+cinemaId,120000,async()=>[...new Set((await fetchSessionDates(filmId,cinemaId)).map(d=>d.date).filter(validDay))].sort());
