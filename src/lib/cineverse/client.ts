@@ -87,7 +87,7 @@ export function parseFilms(html:string):Film[] {
       || slugToTitle($el.attr("data-slug") ?? "")
       || "";
     const posterUrl = extractPoster($el, $);
-    const detailPath = filmDetailPath($el.attr("data-slug")) ?? $el.find("a[href]").toArray().map(a=>filmDetailPath($(a).attr("href"))).find(Boolean);
+    const detailPath = filmDetailPath($el.attr("data-slug")) ?? $el.find("a[href]").toArray().map(a=>filmDetailPath($(a).attr("href"))).find(Boolean) ?? filmSlugPath($el.attr("data-slug"));
     const previous = films.get(id);
     if (previous) {
       if (!previous.posterUrl && posterUrl) previous.posterUrl = posterUrl;
@@ -140,9 +140,14 @@ export function filmDetailPath(raw?:string):string|undefined {
   if(!raw)return undefined;
   try{
     const url=new URL(raw,"https://www.paribucineverse.com");
-    if(url.origin!=="https://www.paribucineverse.com"||!/^\/(?:[a-z0-9-]+\/)?[a-z0-9-]+-filmi(?:-izle)?\/?$/i.test(url.pathname))return undefined;
+    if(url.origin!=="https://www.paribucineverse.com"||!(/^\/filmler\/[a-z0-9]+(?:-[a-z0-9]+)*\/?$/i.test(url.pathname)||/^\/(?:[a-z0-9-]+\/)?[a-z0-9-]+-filmi(?:-izle)?\/?$/i.test(url.pathname)))return undefined;
     return url.pathname;
   }catch{return undefined;}
+}
+
+export function filmSlugPath(raw?:string):string|undefined {
+  const slug=(raw??"").replace(/^\/+|\/+$/g,"");
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(slug)?filmDetailPath("/filmler/"+slug):undefined;
 }
 
 function slugToTitle(slug: string): string {

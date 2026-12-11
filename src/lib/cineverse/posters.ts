@@ -1,6 +1,6 @@
 import * as cheerio from "cheerio";
 import type {Film} from "./types";
-import {fetchFilms,filmDetailPath,extractPoster} from "./client";
+import {fetchFilms,filmDetailPath,filmSlugPath,extractPoster} from "./client";
 import {normalizeText} from "./filters";
 
 const base="https://www.paribucineverse.com";
@@ -19,7 +19,7 @@ export function catalogLinks(html:string):Catalog{
   $("a[href]").each((_,el)=>{
     const a=$(el),path=filmDetailPath(a.attr("href"));
     if(!path)return;
-    const title=a.find("h2,h3,h4").first().text().trim()||a.text().trim()||a.attr("title")||"";
+    const title=a.find("h2,h3,h4").first().text().trim()||a.attr("title")||a.text().trim()||a.find("img[alt]").first().attr("alt")||"";
     const k=key(title);
     if(!k)return;
     const poster=extractPoster(a,$);
@@ -49,14 +49,23 @@ export function detailPoster(html:string,title:string):string|undefined{
   return undefined;
 }
 async function html(path:string):Promise<string>{
-  const response=await fetch(base+path,{headers:{Accept:"text/html","Accept-Language":"tr-TR,tr;q=0.9"},redirect:"error",signal:AbortSignal.timeout(8000),next:{revalidate:300}});
-  if(!response.ok)throw Error("Film kataloğu HTTP "+response.status);
-  return response.text();
+  let current=path;
+  for(let i=0;i<3;i++){
+    const response=await fetch(base+current,{headers:{Accept:"text/html","Accept-Language":"tr-TR,tr;q=0.9"},redirect:"manual",signal:AbortSignal.timeout(8000),next:{revalidate:300}});
+    if([301,302,303,307,308].includes(response.status)){
+      const nextPath=filmDetailPath(response.headers.get("location")??undefined);
+      if(!nextPath||nextPath===current)throw Error("Beklenmeyen katalog yönlendirmesi");
+      current=nextPath;continue;
+    }
+    if(!response.ok)throw Error("Film kataloğu HTTP "+response.status);
+    return response.text();
+  }
+  throw Error("Film sayfası yönlendirme sınırı");
 }
 let catalogCache:{until:number;promise:Promise<Catalog>}|undefined;
 function catalog():Promise<Catalog>{
   if(catalogCache&&catalogCache.until>Date.now())return catalogCache.promise;
-  const promise=Promise.allSettled(["/filmler","/gelecek-filmler"].map(html)).then(results=>{
+  const promise=Promise.allSettled(["/filmler","/vizyondakiler"].map(html)).then(results=>{
     const out:Catalog=new Map();
     for(const result of results)if(result.status==="fulfilled"){
       for(const [k,entries] of catalogLinks(result.value)){
@@ -89,10 +98,15 @@ export async function resolvePosters(ids:string[]):Promise<Record<string,string>
       const hit=resolved.get(film.id);
       if(hit&&hit.until>Date.now()){out[film.id]=hit.url;continue;}
       const entries=index.get(key(film.title))??[];
-      const exact=entries.length===1?entries[0]:entries.find(e=>e.path===film.detailPath);
+      const exact=entries.find(e=>e.path===film.detailPath)??(entries.length===1?entries[0]:undefined);
       let poster=exact?.poster;
-      const path=exact?.path??film.detailPath;
-      if(!poster&&path)try{poster=detailPoster(await html(path),film.title);}catch{}
+      const titlePath=filmSlugPath(key(film.title).replace(/ /g,"-"));
+      const paths=[...new Set([exact?.path,film.detailPath,titlePath,...entries.map(e=>e.path)].filter((v):v is string=>!!v))];
+      // A derived slug is only a candidate. The returned page must match the film title.
+      for(const path of paths){
+        if(poster)break;
+        try{poster=detailPoster(await html(path),film.title);}catch{}
+      }
       if(poster){out[film.id]=poster;if(resolved.size>500)resolved.clear();resolved.set(film.id,{url:poster,until:Date.now()+3600000});}
     }
   }));

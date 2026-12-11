@@ -42,3 +42,14 @@ test("match official detail links by title and reject mismatched details",()=>{
  assert.equal(detailPoster('<meta property="og:image" content="'+p+'"><h2>Test Film</h2>',"Test Film"),p);
  assert.equal(detailPoster('<meta property="og:image" content="'+p+'"><h2>Other Film</h2>',"Test Film"),undefined);
 });
+
+import {filmDetailPath,filmSlugPath} from "../src/lib/cineverse/client";
+test("real Hunger Games canonical link is accepted instead of discarded",()=>{
+ const path="/filmler/aclik-oyunlari-hasatta-gundogumu";
+ assert.equal(filmDetailPath("https://www.paribucineverse.com"+path),path);
+ assert.equal(filmSlugPath("aclik-oyunlari-hasatta-gundogumu"),path);
+ assert.equal(filmDetailPath("https://www.paribucineverse.com/filmler"),undefined);
+ assert.equal(filmDetailPath("https://example.com"+path),undefined);
+ const index=catalogLinks('<a href="'+path+'">Açlık Oyunları: Hasatta Gündoğumu</a>');
+ assert.equal(index.get("aclik oyunlari hasatta gundogumu")?.[0]?.path,path);
+});
