@@ -9,6 +9,14 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="tr">
+      <head>
+        <script
+          defer
+          data-website-id="dfid_5aB2PHkDef18ZOIbv2q7H"
+          data-domain="sinemabiletialacagim.aardabayram.workers.dev"
+          src="https://datafa.st/js/script.js"
+        />
+      </head>
       <body>{children}</body>
     </html>
   );

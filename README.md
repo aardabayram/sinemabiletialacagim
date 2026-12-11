@@ -1,5 +1,7 @@
 # Sinema Bileti Alacağım
 
+**Hemen dene: [sinemabiletialacagim.aardabayram.workers.dev](https://sinemabiletialacagim.aardabayram.workers.dev)**
+
 [![CI](https://github.com/aardabayram/sinemabiletialacagim/actions/workflows/ci.yml/badge.svg)](https://github.com/aardabayram/sinemabiletialacagim/actions/workflows/ci.yml)
 [![Lisans: MIT](https://img.shields.io/badge/lisans-MIT-green.svg)](LICENSE)
 
@@ -148,10 +150,27 @@ scripts/probe.ts        # Terminalden uçtan uca test
 | --- | --- |
 | `npm run dev` | Web arayüzünü geliştirme modunda başlatır |
 | `npm run build` / `npm start` | Üretim derlemesi ve sunucusu |
+| `npm run preview` | Uygulamayı Cloudflare Workers ortamında yerelde çalıştırır |
+| `npm run deploy` | Cloudflare Workers'a deploy eder |
 | `npm run mcp` | MCP sunucusunu stdio'da başlatır |
 | `npm run mcp:inspect` | MCP sunucusunu MCP Inspector ile açar |
 | `npm run probe -- ...` | Terminalden arama yapar |
 | `npm run typecheck` | TypeScript tip kontrolü |
+
+## Cloudflare'e deploy
+
+Uygulama [OpenNext](https://opennext.js.org/cloudflare) ile Cloudflare Workers'a çıkar:
+
+```bash
+npx wrangler login
+npm run deploy
+```
+
+Deploy bittiğinde `https://sinemabiletialacagim.<hesabınız>.workers.dev` adresinde yayında olur. Bilmeniz gerekenler:
+
+- `wrangler` **Node.js 22.19 veya üstünü** ister.
+- **Ücretli Workers planı önerilir.** Ücretsiz planda bir istek içinden en fazla 50 dış istek atılabiliyor ve istek başına 10 ms işlemci süresi var. Bir arama bu sınırları aşabilir.
+- **Analitik scripti:** `src/app/layout.tsx` içinde bu sitenin DataFast analitik scripti var. Kendi deploy'unuzda bu satırı silin ya da kendi kimliğinizle değiştirin.
 
 ## Sınırlamalar
 
