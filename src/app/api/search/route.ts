@@ -16,7 +16,7 @@ const Body = z.object({
   rowPreferences: z.array(z.enum(["front", "middle", "back"])).default([]),
   seatSides: z.array(z.enum(["left", "center", "right"])).default([]),
   formats: z.array(z.enum(["2D-altyazili", "2D-dublaj", "3D-altyazili", "3D-dublaj"])).default([]),
-  cinemaIds: z.array(z.string()).max(100).default([]),
+  cinemaIds: z.array(z.string()).default([]),
   ticketPreference: z.enum(["full","student","cinema-day","any"]).default("full"),
   orientation: z.enum(["bottom","top"]).default("bottom"),
 });

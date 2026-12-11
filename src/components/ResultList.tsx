@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { trSort } from "@/lib/cineverse/filters";
 import type { SearchResult, SearchResultSession, Showtime } from "@/lib/cineverse/types";
 
@@ -125,6 +125,7 @@ function SessionCard({ s }: { s: SearchResultSession }) {
 }
 
 function SeatPlan({s}: {s: SearchResultSession}) {
+  const dialog = useRef<HTMLDialogElement>(null);
   const sourceOrientation = s.seatMap.orientation ?? "bottom";
   const [orientation,setOrientation] = useState<"bottom"|"top">("top");
   const [selectedGroup,setSelectedGroup] = useState(0);
@@ -135,7 +136,7 @@ function SeatPlan({s}: {s: SearchResultSession}) {
   if (!cols.length) return null;
   const min = Math.min(...cols), max = Math.max(...cols);
   const recommended = new Set(s.suggestedGroups[selectedGroup]?.seats.map(seat => seat.rowIndex+":"+seat.col) ?? []);
-  return <details className="plan"><summary>Koltuk haritası</summary>
+  return <div className="plan"><button type="button" className="plan-open" onClick={()=>dialog.current?.showModal()}>Koltuk haritasını aç ↗</button><dialog ref={dialog} className="plan-dialog"><header className="plan-head"><div><strong>{s.cinema.title}</strong><div className="dim">{formatDate(s.showtime.dateStr)} · {s.showtime.time} · {formatName(s.showtime)}</div></div><button type="button" className="plan-open" onClick={()=>dialog.current?.close()}>Kapat ×</button></header>
     <label className="dim">Görünüm <select value={orientation} onChange={e => setOrientation(e.target.value as "bottom"|"top")}><option value="bottom">Perde altta</option><option value="top">Perde üstte</option></select></label>
     {s.suggestedGroups.length > 1 && <label className="dim">Öneri <select value={selectedGroup} onChange={e => setSelectedGroup(Number(e.target.value))}>{s.suggestedGroups.map((g,i)=><option value={i} key={i}>{g.row} · {g.seatNumbers.join(", ")} · {g.score ?? "—"}/100</option>)}</select></label>}
     <div className="plan-scroll"><div className="plan-inner">
@@ -148,7 +149,7 @@ function SeatPlan({s}: {s: SearchResultSession}) {
     </div></div>
     <div className="legend"><span>🟩 Uygun</span><span>🟨 Öneri</span><span>⬛ Dolu</span><span>🟦 Farklı kategori</span><span>⬜ Belirsiz</span><span>Çerçeveli: çiftli</span></div>
     <small className="dim">Perde yönü varsayımsaldır; görünüm seçimi puanları değiştirmez. Resmî haritadan doğrulayın.</small>
-  </details>;
+  </dialog></div>;
 }
 
 function formatDate(yyyymmdd: string): string {
@@ -163,7 +164,11 @@ const css = `
 .results { margin-top: 2rem; }
 .sort { display:flex; gap:.5rem; align-items:center; margin:1rem 0; }
 .sort select,.plan select { background:var(--surface-2); color:var(--text); padding:.4rem; border:1px solid var(--border); border-radius:6px; }
-.plan summary { cursor:pointer; color:var(--accent); }
+.plan-open { cursor:pointer; background:var(--surface-2); border:1px solid var(--border); color:var(--accent); border-radius:8px; padding:.55rem .8rem; }
+.plan-dialog { position:fixed; inset:0; margin:auto; box-sizing:border-box; width:min(96vw,1050px); max-height:90dvh; overflow:auto; padding:1rem; background:var(--surface); color:var(--text); border:1px solid var(--border); border-radius:14px; }
+.plan-dialog::backdrop { background:rgba(0,0,0,.75); }
+.plan-head { display:flex; justify-content:space-between; align-items:flex-start; gap:1rem; margin-bottom:1rem; }
+.plan-dialog .plan-scroll { max-height:62dvh; overflow:auto; padding:.5rem; background:var(--surface-2); border-radius:10px; }
 .plan-scroll { overflow-x:auto; margin:.6rem 0; }
 .plan-inner { width:max-content; padding:.3rem; margin-inline:auto; }
 .seat-row { display:grid; grid-template-rows:24px; gap:3px; align-items:center; margin:3px 0; font-size:.7rem; }

@@ -189,7 +189,7 @@ export async function fetchShowtimes(
 /**
  * Fetch seat map for a session. Needs:
  *  1. GET ticket step page → parse userSessionId + antiforgery token + cheapest TicketTypeCode
- *  2. POST AddTicketWithConcession with 1 ticket (JSON) → server registers allocation = 1
+ *  2. POST AddTicketWithConcession with the requested ticket quantity
  *  3. POST BookingSeat → HTML seat table
  */
 export async function fetchSeatMap(
