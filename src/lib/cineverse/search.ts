@@ -1,5 +1,6 @@
 import { fetchCinemas, fetchFilms, fetchSessionDates, fetchShowtimes, fetchSeatMap } from "./client";
 import { newSession } from "./http";
+import { normalizeText, shiftDate, timeMatches, trSort } from "./filters";
 import { findAdjacentGroups, filterGroups, rankGroups } from "./seatFinder";
 import type { Cinema, FormatCombo, SearchQuery, SearchResult, SearchResultSession, Showtime } from "./types";
 
@@ -26,11 +27,9 @@ export async function search(query: SearchQuery): Promise<SearchResult> {
 
   // 2. Only cinemas that actually screen this film, narrowed to the city
   const allCinemas = await fetchCinemas(session, [matchedFilm.id]);
-  const cityLower = query.city.trim().toLowerCase();
+  const cityLower = normalizeText(query.city);
   let cinemas = allCinemas.filter((c) =>
-    c.city.toLowerCase() === cityLower
-    || c.city.toLowerCase().includes(cityLower)
-    || cityLower.includes(c.city.toLowerCase()),
+    normalizeText(c.city) === cityLower || normalizeText(c.city).includes(cityLower),
   );
   if (cinemas.length === 0) {
     throw new Error(
@@ -39,19 +38,25 @@ export async function search(query: SearchQuery): Promise<SearchResult> {
       }`,
     );
   }
+  if (query.cinemaIds?.length) cinemas = cinemas.filter(c => query.cinemaIds!.includes(c.id));
+  cinemas.sort((a,b) => trSort(a.title,b.title));
   if (query.maxCinemas) cinemas = cinemas.slice(0, query.maxCinemas);
 
   // 3. For each cinema → dates in query → showtimes in time range → seat map
   const resultSessions: SearchResultSession[] = [];
   const [tStart, tEnd] = [parseTimeToMinutes(query.timeRangeStart), parseTimeToMinutes(query.timeRangeEnd)];
-  const maxSessionsPerCinema = query.maxSessionsPerCinema ?? 6;
+  const maxSessionsPerCinema = Math.min(12, query.maxSessionsPerCinema ?? 6);
+  const scanLimit = 24;
+  const candidates: Array<{ cinema: Cinema; st: Showtime }> = [];
+  const requestedDays = new Set(query.dates.map(d => shiftDate(d,0).replace(/-/g,"")));
 
   for (const cinema of cinemas) {
     let dates: string[] = [];
     try {
       const avail = await fetchSessionDates(matchedFilm.id, cinema.id, session);
       const availSet = new Set(avail.map((d) => d.date));
-      dates = query.dates.filter((d) => availSet.has(d));
+      const wanted = new Set(query.dates.flatMap(d => [d, shiftDate(d,-1)]));
+      dates = [...wanted].filter(d => availSet.has(d)).sort();
       if (dates.length === 0 && query.dates.length === 0) {
         // No specific dates → take all available
         dates = avail.map((d) => d.date);
@@ -71,23 +76,28 @@ export async function search(query: SearchQuery): Promise<SearchResult> {
       }
     }
     const formats = query.formats ?? [];
-    const filtered = showtimes
+    const filtered = [...new Map(showtimes.map(s => [s.cinemaCode + ':' + s.sessionId,s])).values()]
       .filter((s) => s.available)
       .filter((s) => formats.length === 0
         || (s.dimension !== null && s.language !== null
           && formats.includes(`${s.dimension}-${s.language}` as FormatCombo)))
       .filter((s) => {
         const minutes = parseShowtimeKeyMinutes(s.showtimeKey);
-        return minutes >= tStart && minutes <= tEnd;
+        return (requestedDays.size === 0 || requestedDays.has(s.dateStr)) && timeMatches(minutes,tStart,tEnd);
       })
-      .slice(0, maxSessionsPerCinema);
-
-    for (const st of filtered) {
+      .sort((a,b) => a.showtimeKey.localeCompare(b.showtimeKey));
+    candidates.push(...filtered.map(st => ({ cinema, st })));
+  }
+  candidates.sort((a,b) => a.st.showtimeKey.localeCompare(b.st.showtimeKey) || trSort(a.cinema.title,b.cinema.title));
+  const counts = new Map<string,number>();
+  const selected = candidates.filter(({cinema}) => { const n = counts.get(cinema.id) ?? 0; counts.set(cinema.id,n+1); return n < maxSessionsPerCinema; }).slice(0,scanLimit);
+  for (const {cinema,st} of selected) {
       try {
-        const seatMap = await fetchSeatMap(st.cinemaCode, st.sessionId, newSession());
-        const groups = findAdjacentGroups(seatMap, query.partySize);
+        const seatMap = await fetchSeatMap(st.cinemaCode, st.sessionId, newSession(), query.partySize, query.ticketPreference ?? "any");
+        seatMap.orientation = query.orientation ?? "bottom";
+        const groups = findAdjacentGroups(seatMap, query.partySize, query.orientation);
         const preferred = filterGroups(groups, query.rowPreferences, query.seatSides ?? []);
-        const ranked = rankGroups(preferred, seatMap, query.rowPreferences);
+        const ranked = rankGroups(preferred, seatMap, query.rowPreferences, query.orientation);
         resultSessions.push({
           cinema,
           showtime: st,
@@ -95,13 +105,14 @@ export async function search(query: SearchQuery): Promise<SearchResult> {
           suggestedGroups: ranked.slice(0, 5),
           bookingUrl: BASE_URL + st.bookingHref,
         });
+        if (seatMap.cleanupVerified === false) { errors.push({where: cinema.title,message:"Oturum kapanışı doğrulanamadı; kalan koltuk sorguları durduruldu."}); break; }
       } catch (e) {
         errors.push({
           where: `seats@${cinema.title}/${st.showtimeKey}`,
           message: String(e),
         });
+        if (String(e).includes("Oturum kapanışı")) break;
       }
-    }
   }
 
   return {
@@ -109,6 +120,8 @@ export async function search(query: SearchQuery): Promise<SearchResult> {
     movieTitle: matchedFilm.title || matchedFilm.id,
     partySize: query.partySize,
     sessions: resultSessions,
+    matchedSessions: candidates.length,
+    scanLimit: selected.length,
     errors,
   };
 }
@@ -120,7 +133,7 @@ function parseTimeToMinutes(hhmm: string): number {
 
 function parseShowtimeKeyMinutes(key: string): number {
   // showtimeKey = YYYYMMDDHHMMSS → extract HH, MM
-  if (key.length < 12) return 0;
+  if (key.length < 12) return NaN;
   const hh = parseInt(key.slice(8, 10), 10);
   const mm = parseInt(key.slice(10, 12), 10);
   return hh * 60 + mm;

@@ -9,15 +9,18 @@ const Body = z.object({
   city: z.string().min(1),
   movie: z.string().min(1),
   movieId: z.string().uuid().optional(),
-  dates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).default([]),
+  dates: z.array(z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).max(7).default([]),
   timeRangeStart: z.string().regex(/^\d{2}:\d{2}$/).default("00:00"),
   timeRangeEnd: z.string().regex(/^\d{2}:\d{2}$/).default("23:59"),
   partySize: z.number().int().min(1).max(12),
   rowPreferences: z.array(z.enum(["front", "middle", "back"])).default([]),
   seatSides: z.array(z.enum(["left", "center", "right"])).default([]),
   formats: z.array(z.enum(["2D-altyazili", "2D-dublaj", "3D-altyazili", "3D-dublaj"])).default([]),
+  cinemaIds: z.array(z.string()).max(100).default([]),
+  ticketPreference: z.enum(["full","student","cinema-day","any"]).default("full"),
+  orientation: z.enum(["bottom","top"]).default("bottom"),
   maxCinemas: z.number().int().positive().optional(),
-  maxSessionsPerCinema: z.number().int().positive().optional(),
+  maxSessionsPerCinema: z.number().int().min(1).max(12).optional(),
 });
 
 export async function POST(req: NextRequest) {
@@ -35,7 +38,10 @@ export async function POST(req: NextRequest) {
       rowPreferences: q.rowPreferences,
       seatSides: q.seatSides,
       formats: q.formats,
-      maxCinemas: q.maxCinemas ?? 4,
+      cinemaIds: q.cinemaIds,
+      ticketPreference: q.ticketPreference,
+      orientation: q.orientation,
+      maxCinemas: q.maxCinemas,
       maxSessionsPerCinema: q.maxSessionsPerCinema ?? 4,
     });
     return NextResponse.json(result);

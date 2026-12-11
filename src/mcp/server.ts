@@ -8,6 +8,7 @@ import {
 import { z } from "zod";
 import { search } from "../lib/cineverse/search";
 import { fetchCinemas } from "../lib/cineverse/client";
+import { trSort } from "../lib/cineverse/filters";
 import type { RowRegion } from "../lib/cineverse/types";
 
 const FindSeatsInput = z.object({
@@ -34,6 +35,9 @@ const FindSeatsInput = z.object({
     .describe("Preferred row regions. Empty = no preference. Multi-select allowed."),
   seatSides: z.array(z.enum(["left", "center", "right"])).default([]),
   formats: z.array(z.enum(["2D-altyazili", "2D-dublaj", "3D-altyazili", "3D-dublaj"])).default([]),
+  cinemaIds: z.array(z.string()).default([]),
+  ticketPreference: z.enum(["full","student","cinema-day","any"]).default("any"),
+  orientation: z.enum(["bottom","top"]).default("bottom"),
   maxCinemas: z.number().int().positive().optional(),
   maxSessionsPerCinema: z.number().int().positive().optional(),
 });
@@ -79,6 +83,9 @@ server.setRequestHandler(ListToolsRequestSchema, async () => ({
             items: { type: "string", enum: ["2D-altyazili", "2D-dublaj", "3D-altyazili", "3D-dublaj"] },
             description: "Seans formatı (çoklu seçim). Boşsa hepsi."
           },
+          cinemaIds: { type: "array", items: {type:"string"} },
+          ticketPreference: {type:"string",enum:["full","student","cinema-day","any"]},
+          orientation: {type:"string",enum:["bottom","top"]},
           maxCinemas: { type: "integer", minimum: 1 },
           maxSessionsPerCinema: { type: "integer", minimum: 1 }
         },
@@ -108,6 +115,9 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
       rowPreferences: parsed.rowPreferences as RowRegion[],
       seatSides: parsed.seatSides,
       formats: parsed.formats,
+      cinemaIds: parsed.cinemaIds,
+      ticketPreference: parsed.ticketPreference,
+      orientation: parsed.orientation,
       maxCinemas: parsed.maxCinemas,
       maxSessionsPerCinema: parsed.maxSessionsPerCinema,
     });
@@ -116,6 +126,7 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
       movie: result.movieTitle,
       partySize: result.partySize,
       totalSessionsScanned: result.sessions.length,
+      matchingSessions: result.matchedSessions,
       sessionsWithAdjacentSeats: sessionsWithSeats.length,
       results: sessionsWithSeats.map((s) => ({
         cinema: s.cinema.title,
@@ -130,8 +141,12 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
           label: `Sıra ${g.row}: ${g.seatNumbers.join(", ")}`,
           region: g.region,
           side: g.side,
+          score: g.score,
         })),
         available: `${s.seatMap.availableSeats}/${s.seatMap.totalSeats}`,
+        ticketName: s.seatMap.ticketName,
+        ticketPrices: s.seatMap.ticketPrices,
+        capturedAt: s.seatMap.capturedAt,
         bookingUrl: s.bookingUrl,
       })),
       errors: result.errors.length > 0 ? result.errors : undefined,
@@ -143,10 +158,10 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   if (name === "list_cities") {
     ListCitiesInput.parse(args);
     const cinemas = await fetchCinemas();
-    const cities = [...new Set(cinemas.map((c) => c.city))].sort();
+    const cities = [...new Set(cinemas.map((c) => c.city))].sort(trSort);
     const grouped = cities.map((city) => ({
       city,
-      cinemas: cinemas.filter((c) => c.city === city).map((c) => c.title),
+      cinemas: cinemas.filter((c) => c.city === city).map((c) => c.title).sort(trSort),
     }));
     return {
       content: [{ type: "text", text: JSON.stringify(grouped, null, 2) }],

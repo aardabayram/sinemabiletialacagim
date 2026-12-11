@@ -1,11 +1,13 @@
 "use client";
-import { useState } from "react";
-import type { Film, FormatCombo, SearchResult, RowRegion, SeatSide } from "@/lib/cineverse/types";
+import { useEffect, useState } from "react";
+import { dateRange, normalizeText, todayInTurkey, trSort } from "@/lib/cineverse/filters";
+import type { Cinema, Film, FormatCombo, SearchResult, RowRegion, SeatSide, TicketPreference, Orientation } from "@/lib/cineverse/types";
 import ResultList from "./ResultList";
 
 interface Props {
   cities: string[];
   films: Film[];
+  cinemas: Cinema[];
 }
 
 const PREF_OPTIONS: Array<{ value: RowRegion; label: string }> = [
@@ -43,15 +45,25 @@ function toggle<T>(list: T[], v: T): T[] {
   return list.includes(v) ? list.filter((x) => x !== v) : [...list, v];
 }
 
-export default function SearchForm({ cities, films }: Props) {
-  const today = new Date().toISOString().slice(0, 10);
-  const [city, setCity] = useState(cities.find((c) => c.toLowerCase().startsWith("istanbul")) ?? cities[0] ?? "");
+export default function SearchForm({ cities, films, cinemas }: Props) {
+  const today = todayInTurkey();
+  const [city, setCity] = useState(cities.find((c) => normalizeText(c) === "ankara") ?? cities[0] ?? "");
+  const [citySearch, setCitySearch] = useState("");
+  const [filmSearch, setFilmSearch] = useState("");
+  const [cinemaIds, setCinemaIds] = useState<string[]>([]);
+  const [ticketPreference, setTicketPreference] = useState<TicketPreference>("full");
+  const [orientation, setOrientation] = useState<Orientation>("bottom");
+  const [scanLimit, setScanLimit] = useState(4);
+  const cityCinemas = cinemas.filter(c => normalizeText(c.city) === normalizeText(city)).sort((a,b) => trSort(a.title,b.title));
+  useEffect(() => { try { const saved = localStorage.getItem("cine-seans-city"); if (saved && cities.includes(saved)) setCity(saved); } catch {} }, [cities]);
   const [movieId, setMovieId] = useState("");
-  const nowShowing = films.filter((f) => !f.presale);
-  const presale = films.filter((f) => f.presale);
+  const visibleFilms = films.filter(f => f.id === movieId || normalizeText(f.title).includes(normalizeText(filmSearch))).sort((a,b) => trSort(a.title,b.title));
+  const nowShowing = visibleFilms.filter((f) => !f.presale);
+  const presale = visibleFilms.filter((f) => f.presale);
   const selectedFilm = films.find((f) => f.id === movieId);
-  const [date, setDate] = useState(today);
-  const [timeStart, setTimeStart] = useState("18:00");
+  const [firstDay, setFirstDay] = useState(today);
+  const [lastDay, setLastDay] = useState(today);
+  const [timeStart, setTimeStart] = useState("00:00");
   const [timeEnd, setTimeEnd] = useState("23:59");
   const [partySize, setPartySize] = useState(2);
   const [prefs, setPrefs] = useState<RowRegion[]>([]);
@@ -81,7 +93,11 @@ export default function SearchForm({ cities, films }: Props) {
           city,
           movie: selectedFilm?.title ?? "",
           movieId,
-          dates: date ? [date] : [],
+          dates: dateRange(firstDay, lastDay),
+          cinemaIds,
+          ticketPreference,
+          orientation,
+          maxSessionsPerCinema: scanLimit,
           timeRangeStart: timeStart,
           timeRangeEnd: timeEnd,
           partySize,
@@ -106,15 +122,17 @@ export default function SearchForm({ cities, films }: Props) {
         <div className="row">
           <label>
             <span>Şehir</span>
-            <select value={city} onChange={(e) => setCity(e.target.value)} required>
+            <input type="search" aria-label="Şehir ara" placeholder="Şehir ara…" value={citySearch} onChange={e => setCitySearch(e.target.value)} />
+            <select value={city} onChange={(e) => { setCity(e.target.value); setCinemaIds([]); try { localStorage.setItem("cine-seans-city", e.target.value); } catch {} }} required>
               {cities.length === 0 && <option value="">(yüklenemedi)</option>}
-              {cities.map((c) => (
+              {[...cities].sort(trSort).filter(c => c === city || normalizeText(c).includes(normalizeText(citySearch))).map((c) => (
                 <option key={c} value={c}>{c}</option>
               ))}
             </select>
           </label>
           <label className="movie">
             <span>Film</span>
+            <input type="search" aria-label="Film ara" placeholder="Film adı ara…" value={filmSearch} onChange={e => setFilmSearch(e.target.value)} />
             <select value={movieId} onChange={(e) => onFilmChange(e.target.value)} required>
               <option value="" disabled>
                 {films.length === 0 ? "(film listesi yüklenemedi)" : "Film seç…"}
@@ -140,8 +158,12 @@ export default function SearchForm({ cities, films }: Props) {
         </div>
         <div className="row">
           <label>
-            <span>Tarih</span>
-            <input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <span>İlk gün</span>
+            <input type="date" required min={today} value={firstDay} onChange={e => { setFirstDay(e.target.value); setLastDay(e.target.value); }} />
+          </label>
+          <label>
+            <span>Son gün (dahil)</span>
+            <input type="date" required min={firstDay} value={lastDay} onChange={e => setLastDay(e.target.value)} />
           </label>
           <label>
             <span>Saat aralığı</span>
@@ -162,6 +184,12 @@ export default function SearchForm({ cities, films }: Props) {
               required
             />
           </label>
+        </div>
+        <div className="field"><span>Sinema seçimi (boşsa tümü)</span><div className="pills">{cityCinemas.map(c => <button type="button" key={c.id} className={`pill ${cinemaIds.includes(c.id) ? "active" : ""}`} onClick={() => setCinemaIds(cur => toggle(cur,c.id))}>{c.title}</button>)}</div></div>
+        <div className="row">
+          <label><span>Bilet türü</span><select value={ticketPreference} onChange={e => setTicketPreference(e.target.value as TicketPreference)}><option value="full">Tam</option><option value="student">Öğrenci (uygunsan)</option><option value="cinema-day">Sinema Günü</option><option value="any">En ucuz genel bilet</option></select></label>
+          <label><span>Perde yönü (site planında)</span><select value={orientation} onChange={e => setOrientation(e.target.value as Orientation)}><option value="bottom">Altta (varsayılan)</option><option value="top">Üstte</option></select></label>
+          <label><span>Salon başına koltuk tarama sınırı</span><select value={scanLimit} onChange={e => setScanLimit(Number(e.target.value))}>{[2,4,6,8,12].map(n => <option key={n} value={n}>{n} seans</option>)}</select></label>
         </div>
         <div className="row">
           <div className="field">
@@ -214,7 +242,7 @@ export default function SearchForm({ cities, films }: Props) {
             )}
           </div>
         </div>
-        <p className="note">Seçim yapmadığın filtrelerde tüm seçenekler aranır. Birden fazla seçebilirsin.</p>
+        <p className="note">En fazla 7 gün seçilebilir. Gece yarısını geçen saat aralığı desteklenir. Koltuk taraması sınırlıdır; sonuçlarda taranan ve bulunan seans sayısı ayrı gösterilir.</p>
         <div className="actions">
           <button type="submit" className="go" disabled={loading}>
             {loading ? "Aranıyor…" : "Yan yana koltuk ara"}

@@ -1,6 +1,7 @@
 import * as cheerio from "cheerio";
+import { normalizeText } from "./filters";
 import { cineverseRequest, newSession, type HttpSession } from "./http";
-import type { AudioLanguage, Cinema, Dimension, Film, SessionDate, Showtime, SeatMap, SeatRow, Seat } from "./types";
+import type { AudioLanguage, Cinema, Dimension, Film, SessionDate, Showtime, SeatMap, SeatRow, Seat, TicketPrice, TicketPreference } from "./types";
 
 interface CinemasResponse {
   SponsorName: string;
@@ -195,6 +196,8 @@ export async function fetchSeatMap(
   cinemaCode: string,
   sessionId: string,
   session: HttpSession = newSession(),
+  partySize = 1,
+  preference: TicketPreference = "any",
 ): Promise<SeatMap> {
   const ticketPath = `/biletleme/~step~ticket~code~${cinemaCode}~session~${sessionId}`;
   const page = await cineverseRequest(session, ticketPath, { method: "GET" });
@@ -218,24 +221,34 @@ export async function fetchSeatMap(
   session.userSessionId = userSessionId;
   session.antiforgery = antiforgery;
 
-  // Pick cheapest ticket type (lowest unit-price attr)
-  let bestTc: string | null = null;
-  let bestPrice = Infinity;
+  const tickets: Array<TicketPrice & { code: string }> = [];
   $page(".ticket-flow-2-option-card[data-tc]").each((_, el) => {
-    const $el = $page(el);
-    const tc = $el.attr("data-tc");
-    const price = parseInt($el.attr("data-unit-price") ?? "0", 10);
-    if (tc && price > 0 && price < bestPrice) {
-      bestPrice = price;
-      bestTc = tc;
-    }
+    const card = $page(el);
+    if (card.attr("data-isconcessionitem") === "true") return;
+    const input = card.find("input[data-price]").first();
+    const raw = input.attr("data-price");
+    const unit = card.attr("data-unit-price");
+    const price = raw ? Number(raw.replace(",", ".")) : unit ? Number(unit) / 100 : NaN;
+    const name = card.find(".ticket-flow-2-option-title").first().text().trim() || input.attr("name") || "";
+    const code = card.attr("data-tc") ?? "";
+    const restricted = ["data-isavailableforloyaltymembersonly","data-isredemptionticket","data-isthirdpartymemberticket"].some(a => card.attr(a) === "true");
+    if (code && name && Number.isFinite(price) && price >= 0) tickets.push({ name, price, code, restricted });
   });
-  if (!bestTc) {
-    // fallback: first data-tc anywhere
-    bestTc = $page("[data-tc]").first().attr("data-tc") ?? null;
-  }
-  if (!bestTc) throw new Error("no TicketTypeCode found on ticket step");
-
+  const candidates = tickets.filter(t => {
+    if (t.restricted) return false;
+    const name = normalizeText(t.name);
+    if (preference === "student") return /ogrenci/.test(name);
+    if (preference === "cinema-day") return /sinema gunu/.test(name);
+    if (preference === "full") return /tam/.test(name);
+    return !/ogrenci|engelli|cocuk|65 yas/.test(name);
+  }).sort((a,b) => a.price-b.price);
+  const ticket = candidates[0];
+  if (!ticket) throw new Error("Seçilen bilet türü bulunamadı.");
+  const bestTc = ticket.code;
+  let attempted = false;
+  let map: SeatMap | undefined;
+  try {
+    attempted = true;
   const addRes = await cineverseRequest(session, "/Ticketing/AddTicketWithConcession", {
     method: "POST",
     headers: {
@@ -247,7 +260,7 @@ export async function fetchSeatMap(
       CinemaId: cinemaCode,
       SessionId: sessionId,
       UserSessionId: userSessionId,
-      TicketTypes: [{ TicketTypeCode: bestTc, Qty: 1 }],
+      TicketTypes: [{ TicketTypeCode: bestTc, Qty: partySize }],
       Concessions: [],
       Barcodes: [],
       BarcodesWithAreas: [],
@@ -285,7 +298,30 @@ export async function fetchSeatMap(
   if (seatRes.body.trim().length < 50) {
     throw new Error("BookingSeat returned empty body");
   }
-  return parseSeatMap(seatRes.body);
+  map = parseSeatMap(seatRes.body);
+  map.ticketPrices = tickets.map(({name,price,restricted}) => ({name,price,restricted}));
+  map.ticketName = ticket.name;
+  map.capturedAt = new Date().toISOString();
+  } finally {
+    if (attempted) {
+      // Do not start another booking if the normal exit cannot be verified.
+      let verified = false;
+      try {
+        const home = await cineverseRequest(session, "/", { method: "GET" });
+        if (home.status === 200) {
+          const params = new URLSearchParams({ CinemaCode: cinemaCode, SessionId: sessionId, UserSessionId: userSessionId });
+          const check = await cineverseRequest(session, "/Ticketing/BookingSeat", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest" }, body: params });
+          verified = check.status === 200 && ["", "null", "false", '""', "0"].includes(check.body.trim());
+        }
+      } catch { /* stop on uncertainty */ }
+      if (!verified) {
+        if (map) map.cleanupVerified = false;
+        else throw new Error("Oturum kapanışı doğrulanamadı; koltuk taraması durduruldu.");
+      } else if (map) map.cleanupVerified = true;
+    }
+  }
+  if (!map) throw new Error("Koltuk haritası alınamadı.");
+  return map;
 }
 
 function extractAttrByRegex(body: string, needle: string, pattern?: RegExp): string | undefined {
@@ -301,59 +337,40 @@ function escapeRegex(s: string): string {
 
 export function parseSeatMap(html: string): SeatMap {
   const $ = cheerio.load(html);
+  const container = $("#seatContainer").first();
+  const allowed = (container.attr("data-allowed-cc") ?? container.attr("data-allowedcc") ?? "").split(/[,;\s]+/).filter(Boolean);
   const rawRows: SeatRow[] = [];
-  $("table#seatContainer tbody tr, #seatContainer tbody tr, #seatContainer tr").each((_, tr) => {
-    const $tr = $(tr);
-    const letter = $tr.find(".seat-letter").first().text().trim();
+  container.find("tr").each((y, tr) => {
+    const row = $(tr);
+    const letter = row.find(".seat-letter").first().text().trim() || row.find("th").first().text().trim();
     if (!letter) return;
     const seats: Seat[] = [];
-    $tr.find("td").each((_, td) => {
-      const $td = $(td);
-      const classes = ($td.attr("class") ?? "").split(/\s+/).filter(Boolean);
-      if (classes.includes("no-seat")) return;
-      const $seat = $td.find(".seat").first();
-      if ($seat.length === 0) return;
-      const number = parseInt($seat.attr("data-number") ?? $seat.text().trim(), 10);
-      const col = parseInt($seat.attr("data-c") ?? "0", 10);
-      const r = parseInt($seat.attr("data-r") ?? "0", 10);
-      const areaCategoryCode = $seat.attr("data-cc") ?? "";
-      const area = parseInt($seat.attr("data-a") ?? "0", 10);
-      const occupied = classes.includes("occupied");
-      const handicapped = classes.includes("handicapped");
+    let x = 0;
+    row.children("td").each((_, td) => {
+      const cell = $(td);
+      const classes = (cell.attr("class") ?? "").split(/\s+/);
+      const elements = cell.find(".seat[data-number]");
+      const width = Math.max(Number(cell.attr("colspan")) || 1, elements.length);
       const loveseat = classes.includes("loveseat");
-      seats.push({
-        row: letter,
-        rowIndex: r,
-        col,
-        number,
-        areaCategoryCode,
-        area,
-        occupied,
-        handicapped,
-        loveseat,
+      const pairId = loveseat && elements.length > 1 ? `${y}:${x}` : undefined;
+      elements.each((i, el) => {
+        const seat = $(el);
+        const number = Number(seat.attr("data-number"));
+        const areaCategoryCode = seat.attr("data-cc") ?? "";
+        const occupied = classes.includes("occupied");
+        const handicapped = classes.includes("handicapped");
+        const free = !occupied && !handicapped && !classes.includes("selected") && !seat.hasClass("selected") && classes.some(c => c.startsWith("cc-")) && (!loveseat || !!pairId);
+        const state = occupied ? "occupied" : !free ? "unknown" : allowed.length && !allowed.includes(areaCategoryCode) ? "other" : "free";
+        if (Number.isFinite(number)) seats.push({ row: letter, rowIndex: y, col: x+i, number, areaCategoryCode, area: Number(seat.attr("data-a") ?? 0), occupied, handicapped, loveseat, pairId, state });
       });
+      x += width;
     });
-    if (seats.length > 0) {
-      rawRows.push({ letter, rowIndex: 0, seats });
-    }
+    if (seats.length) rawRows.push({ letter, rowIndex: y, seats });
   });
-  // The seat table lists the row farthest from the screen first; reverse so index 0 = row next to the screen.
-  rawRows.reverse();
-  const rows = rawRows.map((r, i) => ({
-    ...r,
-    rowIndex: i,
-    seats: r.seats.map((s) => ({ ...s, rowIndex: i })),
-  }));
-  const totalSeats = rows.reduce((n, r) => n + r.seats.length, 0);
-  const occupiedSeats = rows.reduce(
-    (n, r) => n + r.seats.filter((s) => s.occupied).length,
-    0,
-  );
-  return {
-    rows,
-    totalRows: rows.length,
-    totalSeats,
-    occupiedSeats,
-    availableSeats: totalSeats - occupiedSeats,
-  };
+  const rows = rawRows.reverse().map((r,i) => ({...r,rowIndex:i,seats:r.seats.map(s => ({...s,rowIndex:i}))}));
+  const totalSeats = rows.reduce((n,r) => n+r.seats.length,0);
+  if (!totalSeats) throw new Error("Koltuk haritası boş veya tanınmıyor.");
+  const occupiedSeats = rows.reduce((n,r) => n+r.seats.filter(s => s.state === "occupied").length,0);
+  const availableSeats = rows.reduce((n,r) => n+r.seats.filter(s => s.state === "free").length,0);
+  return {rows,totalRows:rows.length,totalSeats,occupiedSeats,availableSeats};
 }

@@ -56,6 +56,8 @@ export interface Seat {
   occupied: boolean;
   handicapped: boolean;
   loveseat: boolean;
+  pairId?: string;
+  state?: "free" | "occupied" | "other" | "unknown";
 }
 
 export interface SeatRow {
@@ -70,7 +72,16 @@ export interface SeatMap {
   totalSeats: number;
   occupiedSeats: number;
   availableSeats: number;
+  ticketPrices?: TicketPrice[];
+  ticketName?: string;
+  capturedAt?: string;
+  orientation?: Orientation;
+  cleanupVerified?: boolean;
 }
+
+export interface TicketPrice { name: string; price: number; restricted: boolean; }
+export type TicketPreference = "full" | "student" | "cinema-day" | "any";
+export type Orientation = "bottom" | "top";
 
 export interface SeatGroup {
   row: string;
@@ -79,6 +90,7 @@ export interface SeatGroup {
   label: string;
   region: "front" | "middle" | "back";
   side: SeatSide;
+  score?: number;
 }
 
 export type RowRegion = "front" | "middle" | "back";
@@ -94,6 +106,9 @@ export interface SearchQuery {
   rowPreferences: RowRegion[];
   seatSides?: SeatSide[];
   formats?: FormatCombo[];
+  cinemaIds?: string[];
+  ticketPreference?: TicketPreference;
+  orientation?: Orientation;
   maxCinemas?: number;
   maxSessionsPerCinema?: number;
 }
@@ -112,4 +127,6 @@ export interface SearchResult {
   partySize: number;
   sessions: SearchResultSession[];
   errors: Array<{ where: string; message: string }>;
+  matchedSessions?: number;
+  scanLimit?: number;
 }

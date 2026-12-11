@@ -1,10 +1,10 @@
-import type { RowRegion, SeatGroup, SeatMap, SeatRow, SeatSide } from "./types";
+import type { RowRegion, SeatGroup, SeatMap, SeatSide, Orientation } from "./types";
 
 /**
  * Find all N-seat adjacent groups in the same row (strictly contiguous columns).
  * "Adjacent" = consecutive data-c values, no gap, no occupied seat between them.
  */
-export function findAdjacentGroups(seatMap: SeatMap, partySize: number): SeatGroup[] {
+export function findAdjacentGroups(seatMap: SeatMap, partySize: number, orientation: Orientation = "bottom"): SeatGroup[] {
   const groups: SeatGroup[] = [];
   if (partySize <= 0) return groups;
   const cols = seatMap.rows.flatMap((r) => r.seats.map((s) => s.col));
@@ -18,7 +18,8 @@ export function findAdjacentGroups(seatMap: SeatMap, partySize: number): SeatGro
       let ok = true;
       for (let j = 0; j < window.length; j++) {
         const seat = window[j]!;
-        if (seat.occupied) { ok = false; break; }
+        if ((seat.state ? seat.state !== "free" : seat.occupied || seat.handicapped) || seat.area !== window[0]!.area || seat.areaCategoryCode !== window[0]!.areaCategoryCode) { ok = false; break; }
+        if (seat.loveseat && (!seat.pairId || sorted.some(s => s.pairId === seat.pairId && !window.includes(s)))) { ok = false; break; }
         if (j > 0 && seat.col - window[j - 1]!.col !== 1) { ok = false; break; }
       }
       if (!ok) continue;
@@ -31,7 +32,7 @@ export function findAdjacentGroups(seatMap: SeatMap, partySize: number): SeatGro
           new RegExp(`-${row.letter}(\\d)`, "g"),
           "-$1",
         ),
-        region: classifyRow(row.rowIndex, seatMap.totalRows),
+        region: classifyRow(orientation === "bottom" ? row.rowIndex : seatMap.totalRows - 1 - row.rowIndex, seatMap.totalRows),
         side: classifySide((window[0]!.col + window[window.length - 1]!.col) / 2, minCol, maxCol),
       });
     }
@@ -69,40 +70,17 @@ export function classifySide(midCol: number, minCol: number, maxCol: number): Se
  *  2. Centrality within row (seats closer to middle of row score higher).
  *  3. Row centrality (middle rows generally preferred when no preference).
  */
-export function rankGroups(
-  groups: SeatGroup[],
-  seatMap: SeatMap,
-  preferences: RowRegion[],
-): SeatGroup[] {
-  const prefSet = new Set(preferences);
-  const scored = groups.map((g) => {
-    const row = seatMap.rows.find((r) => r.letter === g.row);
-    const rowCenterRatio = row ? centralityRatio(row) : 0;
-    const seatCenterRatio = centralityOfSeats(g.seats.map((s) => s.col), row);
-    const regionMatch = prefSet.size === 0 || prefSet.has(g.region) ? 1 : 0;
-    const score =
-      regionMatch * 1000 + seatCenterRatio * 100 + rowCenterRatio * 10;
-    return { g, score };
-  });
-  scored.sort((a, b) => b.score - a.score);
-  return scored.map((s) => s.g);
-}
-
-function centralityRatio(row: SeatRow): number {
-  // How centered is this row among all rows? 1 = middle, 0 = edge
-  // (Not useful on its own — we compare rows by rowIndex position.)
-  return 1 - Math.abs(0.5 - row.rowIndex / 10);
-}
-
-function centralityOfSeats(cols: number[], row?: SeatRow): number {
-  if (!row || cols.length === 0) return 0;
-  const minCol = Math.min(...row.seats.map((s) => s.col));
-  const maxCol = Math.max(...row.seats.map((s) => s.col));
-  const width = Math.max(maxCol - minCol, 1);
-  const groupMid = (cols[0]! + cols[cols.length - 1]!) / 2;
-  const rowMid = (minCol + maxCol) / 2;
-  const dist = Math.abs(groupMid - rowMid) / width;
-  return 1 - dist;
+export function rankGroups(groups: SeatGroup[], seatMap: SeatMap, preferences: RowRegion[], orientation: Orientation = "bottom"): SeatGroup[] {
+  const xs = seatMap.rows.flatMap(r => r.seats.map(s => s.col)).sort((a,b) => a-b);
+  if (!xs.length) return [];
+  const min = xs[0]!, max = xs[xs.length-1]!, mid = (min+max)/2;
+  return groups.map(g => {
+    const index = g.seats[0]?.rowIndex ?? 0;
+    const depth = seatMap.totalRows <= 1 ? 0.65 : (orientation === "bottom" ? index : seatMap.totalRows-1-index) / (seatMap.totalRows-1);
+    const center = (g.seats[0]!.col + g.seats[g.seats.length-1]!.col)/2;
+    const score = Math.max(0,Math.min(100,Math.round(100 - 65*Math.abs(center-mid)*2/Math.max(1,max-min) - 35*Math.abs(depth-.65)/.65)));
+    return {...g,score};
+  }).sort((a,b) => Number(preferences.includes(b.region))-Number(preferences.includes(a.region)) || (b.score ?? 0)-(a.score ?? 0));
 }
 
 export function filterGroups(

@@ -28,6 +28,15 @@ Paribu Cineverse'te bilet bakmak için seans seans dolaşmaya gerek yok. Kaç ki
 
 Bütün filtreler çoklu seçimlidir. Hiçbir şey seçmezseniz o filtrede tüm seçenekler aranır.
 
+## Cine Seans güncellemesi
+
+- Türkçe alfabetik şehir ve film listeleri, arama kutuları, Ankara varsayılanı ve seçili şehrin hatırlanması.
+- İlk/son gün (dahil, 7 gün), gece yarısını geçen saat aralığı ve sinema seçimi.
+- Koltuk haritası, fiziksel boşluklar ve çiftli koltuklar, bilet kategorisi, 0–100 konum puanı.
+- Seans kartlarında seçili bilet türünün fiyatı ve puan/fiyat/saat/sinema/uygun koltuk sıralaması.
+- Her sinema için seçilebilir tarama limiti; en fazla 24 koltuk haritası, eşleşen seans sayısı ayrı gösterilir. Geçici bilet oturumu kapanışı doğrulanamazsa tarama durur. Koltuk seçimi ya da ödeme yapılmaz; çıkış doğrulaması sunucuda kapasite bloklarının kesin kaldırıldığını garanti etmez.
+- MCP yanıtında puan ve fiyatlar da bulunur. Canlı fiyat ve haritalar anlık olup resmî siteden doğrulanmalıdır.
+
 ## Kurulum
 
 Gereksinim: **Node.js 20 veya üstü**.
@@ -120,7 +129,7 @@ Paribu Cineverse'in herkese açık, belgelenmiş bir API'si yok. Araç, sitenin 
 3. `POST /Film/GetFilmSessionDatesView`: Filmin o salondaki gösterim günleri.
 4. `POST /Film/GetFilmSessionsView`: Seans saatleri ve formatları (`3D - ALTY`, `2D - DUB` gibi).
 5. Bilet adımı sayfası: Geçici oturum kimliği ve CSRF token'ı alınır.
-6. `POST /Ticketing/AddTicketWithConcession`: Koltuk planını açabilmek için bu geçici oturuma 1 adet bilet tipi eklenir. Koltuk seçilmez.
+6. `POST /Ticketing/AddTicketWithConcession`: Koltuk planını açabilmek için bu geçici oturuma istenen kişi sayısında bilet eklenir. Koltuk seçilmez.
 7. `POST /Ticketing/BookingSeat`: Koltuk planı HTML tablo olarak gelir.
 
 Koltuk planı ayrıştırıldıktan sonra her sırada ardışık boş koltuk pencereleri aranır. Bulunan gruplar sıraya ve konuma göre sınıflandırılır, filtrelenir, sıranın ortasına yakın olanlar öne alınır.
