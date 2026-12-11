@@ -1,5 +1,5 @@
 import { fetchCinemas, fetchFilms, fetchSessionDates, fetchShowtimes, fetchSeatMap } from "./client";
-import { newSession } from "./http";
+import { newSession, CineverseAccessError } from "./http";
 import { normalizeText, shiftDate, timeMatches, trSort } from "./filters";
 import { findAdjacentGroups, filterGroups, rankGroups } from "./seatFinder";
 import type { Cinema, FormatCombo, SearchQuery, SearchResult, SearchResultSession, Showtime } from "./types";
@@ -59,6 +59,7 @@ export async function search(query: SearchQuery, options: { onUpdate?: (result: 
         dates = avail.map((d) => d.date);
       }
     } catch (e) {
+      if (e instanceof CineverseAccessError) throw e;
       errors.push({ where: `dates@${cinema.title}`, message: String(e) });
       continue;
     }
@@ -70,6 +71,7 @@ export async function search(query: SearchQuery, options: { onUpdate?: (result: 
         const st = await fetchShowtimes(matchedFilm.id, cinema.id, date, session);
         showtimes.push(...st);
       } catch (e) {
+        if (e instanceof CineverseAccessError) throw e;
         errors.push({ where: `sessions@${cinema.title}/${date}`, message: String(e) });
       }
     }
@@ -110,13 +112,12 @@ export async function search(query: SearchQuery, options: { onUpdate?: (result: 
           suggestedGroups: ranked.slice(0, 5),
           bookingUrl: BASE_URL + st.bookingHref,
         });
-        if (seatMap.cleanupVerified === false) { state.scanStopped = "Geçici bilet oturumunun kapanışı doğrulanamadı. Yeni sepet açılmadı."; errors.push({where: cinema.title,message:state.scanStopped}); break; }
       } catch (e) {
         errors.push({
           where: `seats@${cinema.title}/${st.showtimeKey}`,
           message: String(e),
         });
-        if (String(e).includes("Oturum kapanışı")) { state.scanStopped = "Geçici bilet oturumu kapanmadı veya kapanışı doğrulanamadı."; break; }
+        if (e instanceof CineverseAccessError) { state.scanStopped = e.message + " Tarama durduruldu."; break; }
       } finally {
         publish();
       }

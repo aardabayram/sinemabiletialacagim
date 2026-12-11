@@ -76,7 +76,6 @@ export interface SeatMap {
   ticketName?: string;
   capturedAt?: string;
   orientation?: Orientation;
-  cleanupVerified?: boolean;
 }
 
 export interface TicketPrice { name: string; price: number; restricted: boolean; }

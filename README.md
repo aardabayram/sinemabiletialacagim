@@ -34,7 +34,7 @@ Bütün filtreler çoklu seçimlidir. Hiçbir şey seçmezseniz o filtrede tüm 
 - İlk/son gün (dahil, 7 gün), gece yarısını geçen saat aralığı ve sinema seçimi.
 - Koltuk haritası, fiziksel boşluklar ve çiftli koltuklar, bilet kategorisi, 0–100 konum puanı.
 - Seans kartlarında seçili bilet türünün fiyatı ve puan/fiyat/saat/sinema/uygun koltuk sıralaması.
-- Sinema ve seans sayısına uygulama kaynaklı bir üst sınır yoktur. Tüm eşleşmeler önce listelenir, haritalar sırayla akış halinde gelir. Geçici bilet oturumu kapanışı doğrulanamazsa koltuk taraması durur; kalan seanslar bağlantılarıyla görünür ve koltuk durumu bilinmiyor olarak işaretlenir. Koltuk seçimi ya da ödeme yapılmaz.
+- Sinema ve seans sayısına uygulama kaynaklı bir üst sınır yoktur. Tüm eşleşmeler önce listelenir, haritalar sırayla akış halinde gelir. Orijinal biletleme akışı kullanılır; her haritadan sonra normal çıkış adresi bir kez çağrılır. Bu çağrı sunucu tarafında geçici oturumun kapatıldığını kanıtlamaz. Koltuk seçimi ya da ödeme yapılmaz. Site erişim veya istek kısıtlaması döndürürse tarama durur; diğer seanslar bilinmiyor olarak görünür.
 - MCP yanıtında puan ve fiyatlar da bulunur. Canlı fiyat ve haritalar anlık olup resmî siteden doğrulanmalıdır.
 
 ## Kurulum

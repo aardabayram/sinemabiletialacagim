@@ -127,7 +127,7 @@ function SessionCard({ s }: { s: SearchResultSession }) {
 function SeatPlan({s}: {s: SearchResultSession}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const sourceOrientation = s.seatMap.orientation ?? "bottom";
-  const [orientation,setOrientation] = useState<"bottom"|"top">("top");
+  const [orientation,setOrientation] = useState<"bottom"|"top">(sourceOrientation);
   const [selectedGroup,setSelectedGroup] = useState(0);
   const rotate = orientation !== sourceOrientation;
   const rawRows = [...s.seatMap.rows].reverse();

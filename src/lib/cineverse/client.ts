@@ -1,6 +1,6 @@
 import * as cheerio from "cheerio";
 import { normalizeText } from "./filters";
-import { cineverseRequest, newSession, type HttpSession } from "./http";
+import { cineverseRequest, newSession, CineverseAccessError, type HttpSession } from "./http";
 import type { AudioLanguage, Cinema, Dimension, Film, SessionDate, Showtime, SeatMap, SeatRow, Seat, TicketPrice, TicketPreference } from "./types";
 
 interface CinemasResponse {
@@ -245,83 +245,72 @@ export async function fetchSeatMap(
   const ticket = candidates[0];
   if (!ticket) throw new Error("Seçilen bilet türü bulunamadı.");
   const bestTc = ticket.code;
-  let attempted = false;
-  let map: SeatMap | undefined;
   try {
-    attempted = true;
-  const addRes = await cineverseRequest(session, "/Ticketing/AddTicketWithConcession", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Requested-With": "XMLHttpRequest",
-    },
-    referer: `https://www.paribucineverse.com${ticketPath}`,
-    body: JSON.stringify({
-      CinemaId: cinemaCode,
-      SessionId: sessionId,
-      UserSessionId: userSessionId,
-      TicketTypes: [{ TicketTypeCode: bestTc, Qty: partySize }],
-      Concessions: [],
-      Barcodes: [],
-      BarcodesWithAreas: [],
-    }),
-  });
-  if (addRes.status !== 200) {
-    throw new Error(`AddTicket failed: HTTP ${addRes.status}`);
-  }
-  let addJson: { Result?: number; ErrorDescription?: string } = {};
-  try {
-    addJson = JSON.parse(addRes.body);
-  } catch {
-    throw new Error("AddTicket returned non-JSON (likely redirect to login)");
-  }
-  if (addJson.Result !== 0) {
-    throw new Error(`AddTicket Result=${addJson.Result}: ${addJson.ErrorDescription ?? ""}`);
-  }
+    const addRes = await cineverseRequest(session, "/Ticketing/AddTicketWithConcession", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Requested-With": "XMLHttpRequest",
+      },
+      referer: `https://www.paribucineverse.com${ticketPath}`,
+      body: JSON.stringify({
+        CinemaId: cinemaCode,
+        SessionId: sessionId,
+        UserSessionId: userSessionId,
+        TicketTypes: [{ TicketTypeCode: bestTc, Qty: partySize }],
+        Concessions: [],
+        Barcodes: [],
+        BarcodesWithAreas: [],
+      }),
+    });
+    if (addRes.status !== 200) {
+      throw new Error(`AddTicket failed: HTTP ${addRes.status}`);
+    }
+    let addJson: { Result?: number; ErrorDescription?: string } = {};
+    try {
+      addJson = JSON.parse(addRes.body);
+    } catch {
+      throw new Error("AddTicket returned non-JSON (likely redirect to login)");
+    }
+    if (String(addJson.Result) !== "0") {
+      throw new Error(`AddTicket Result=${addJson.Result}: ${addJson.ErrorDescription ?? ""}`);
+    }
 
-  const bookingBody = new URLSearchParams();
-  bookingBody.append("CinemaCode", cinemaCode);
-  bookingBody.append("SessionId", sessionId);
-  bookingBody.append("UserSessionId", userSessionId);
-  const seatRes = await cineverseRequest(session, "/Ticketing/BookingSeat", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-      "X-Requested-With": "XMLHttpRequest",
-    },
-    referer: `https://www.paribucineverse.com/biletleme/~step~seat~code~${cinemaCode}~session~${sessionId}~user~${userSessionId}`,
-    body: bookingBody,
-  });
-  if (seatRes.status !== 200) {
-    throw new Error(`BookingSeat failed: HTTP ${seatRes.status}`);
-  }
-  if (seatRes.body.trim().length < 50) {
-    throw new Error("BookingSeat returned empty body");
-  }
-  map = parseSeatMap(seatRes.body);
-  map.ticketPrices = tickets.map(({name,price,restricted}) => ({name,price,restricted}));
-  map.ticketName = ticket.name;
-  map.capturedAt = new Date().toISOString();
+    const bookingBody = new URLSearchParams();
+    bookingBody.append("CinemaCode", cinemaCode);
+    bookingBody.append("SessionId", sessionId);
+    bookingBody.append("UserSessionId", userSessionId);
+    const seatRes = await cineverseRequest(session, "/Ticketing/BookingSeat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
+        "X-Requested-With": "XMLHttpRequest",
+      },
+      referer: `https://www.paribucineverse.com/biletleme/~step~seat~code~${cinemaCode}~session~${sessionId}~user~${userSessionId}`,
+      body: bookingBody,
+    });
+    if (seatRes.status !== 200) {
+      throw new Error(`BookingSeat failed: HTTP ${seatRes.status}`);
+    }
+    if (seatRes.body.trim().length < 50) {
+      throw new Error("BookingSeat returned empty body");
+    }
+    const map = parseSeatMap(seatRes.body);
+    map.ticketPrices = tickets.map(({name,price,restricted}) => ({name,price,restricted}));
+    map.ticketName = ticket.name;
+    map.capturedAt = new Date().toISOString();
+    return map;
   } finally {
-    if (attempted) {
-      // Do not start another booking if the normal exit cannot be verified.
-      let verified = false;
-      try {
-        const home = await cineverseRequest(session, "/", { method: "GET" });
-        if (home.status === 200) {
-          const params = new URLSearchParams({ CinemaCode: cinemaCode, SessionId: sessionId, UserSessionId: userSessionId });
-          const check = await cineverseRequest(session, "/Ticketing/BookingSeat", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8", "X-Requested-With": "XMLHttpRequest" }, body: params });
-          verified = check.status === 200 && ["", "null", "false", '""', "0"].includes(check.body.trim());
-        }
-      } catch { /* stop on uncertainty */ }
-      if (!verified) {
-        if (map) map.cleanupVerified = false;
-        else throw new Error("Oturum kapanışı doğrulanamadı; koltuk taraması durduruldu.");
-      } else if (map) map.cleanupVerified = true;
+    // Follow the site's ordinary exit link once; do not re-open BookingSeat
+    // as a speculative cancellation check. No seat is selected or purchased.
+    // A homepage response alone does not establish server-side cancellation.
+    try {
+      await cineverseRequest(session, "/", { method: "GET", referer: `https://www.paribucineverse.com${ticketPath}` });
+    } catch (e) {
+      // An explicit upstream access/rate limit must stop scanning.
+      if (e instanceof CineverseAccessError) throw e;
     }
   }
-  if (!map) throw new Error("Koltuk haritası alınamadı.");
-  return map;
 }
 
 function extractAttrByRegex(body: string, needle: string, pattern?: RegExp): string | undefined {
