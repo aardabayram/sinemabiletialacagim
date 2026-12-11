@@ -34,7 +34,7 @@ function useBrowse<T>(url:string|null){
     }catch(e){if(!controller.signal.aborted)setState({url,attempt,error:e instanceof Error?e.message:String(e)});}})();
     return ()=>controller.abort();
   },[url,attempt]);
-  const current=state?.url===url&&state.attempt===attempt?state:null;
+  const current=state&&state.url===url&&state.attempt===attempt?state:null;
   return {data:current?.data,error:current?.error,loading:!!url&&!current,retry:()=>retry(v=>v+1)};
 }
 function browseUrl(stage:string,city:string,params:Record<string,string>={}){
@@ -85,12 +85,12 @@ export default function SearchWizard({cities,films,cinemas}:{cities:string[],fil
   useEffect(()=>{try{const saved=localStorage.getItem("cine-seans-city");const match=cities.find(c=>cityKey(c)===cityKey(saved));if(saved&&match)setCity(match);else if(saved)localStorage.removeItem("cine-seans-city");}catch{}},[cities]);
   useEffect(()=>{heading.current?.focus({preventScroll:true});},[step]);
   const cityList=cities.filter(c=>normalizeText(c).includes(normalizeText(cityQuery))).sort(trSort);
-  const cityData=useBrowse<CityAvailability>(city&&step>=1?browseUrl("city",city):null);
+  const cityData=useBrowse<CityAvailability>(city?browseUrl("city",city):null);
   const localFilms=(cityData.data?.films??[]).map(f=>({...films.find(g=>g.id===f.id),...f,posterUrl:f.posterUrl??films.find(g=>g.id===f.id)?.posterUrl}));
   const film=localFilms.find(f=>f.id===movieId);
   const filmList=localFilms.filter(f=>normalizeText(f.title).includes(normalizeText(filmQuery))).sort((a,b)=>Number(a.presale)-Number(b.presale)||trSort(a.title,b.title));
   useEffect(()=>{if(step===1)for(const f of localFilms)if(!f.posterUrl)requestPoster(f.id);},[step,cityData.data]);
-  const filmData=useBrowse<FilmAvailability>(city&&movieId&&step>=2?browseUrl("film",city,{film:movieId}):null);
+  const filmData=useBrowse<FilmAvailability>(city&&movieId?browseUrl("film",city,{film:movieId}):null);
   const published=filmData.data?.publishedDays??[];
   const earliest=published[0] ? (published[0]<today?today:published[0]) : "";
   const latest=published.length?shiftDate(published[published.length-1]!,1):"";
@@ -98,7 +98,7 @@ export default function SearchWizard({cities,films,cinemas}:{cities:string[],fil
   const calendarData=useBrowse<ScheduleAvailability>(city&&movieId&&step>=2&&published.length&&month>=earliest.slice(0,7)&&month<=latest.slice(0,7)?browseUrl("calendar",city,{film:movieId,month}):null);
   const availableDays=[...new Set((calendarData.data?.sessions??[]).map(s=>s.date))].sort();
   const daySet=new Set(availableDays);
-  useEffect(()=>{if(!first&&availableDays.length){setFirst(availableDays[0]!);setLast(availableDays[0]!);}},[calendarData.data,first]);
+  useEffect(()=>{if(!first&&availableDays.length){const d=availableDays.find(day=>day.startsWith(month))??availableDays[0]!;setFirst(d);setLast(d);setMonth(d.slice(0,7));}},[calendarData.data,first,month]);
   const rangeData=useBrowse<ScheduleAvailability>(city&&movieId&&step>=5&&first&&last?browseUrl("range",city,{film:movieId,first,last}):null);
   const minutes=(v:string)=>{const [h,m]=v.split(":").map(Number);return (h??0)*60+(m??0);};
   const timeSessions=(rangeData.data?.sessions??[]).filter(s=>timeMatches(minutes(s.time),minutes(start),minutes(end)));
@@ -124,7 +124,7 @@ export default function SearchWizard({cities,films,cinemas}:{cities:string[],fil
   function selectCity(c:string){if(c!==city){setMovieId("");setFilmQuery("");resetFilmPreferences();}setCity(c);try{localStorage.setItem("cine-seans-city",c);}catch{}}
   function selectMovie(f:Film){if(f.id!==movieId)resetFilmPreferences();setMovieId(f.id);}
   function dateShortcut(a:number,b:number){const from=shiftDate(today,a),to=shiftDate(today,b);return availableDays.filter(d=>d>=from&&d<=to);}
-  const canContinue=step===0?!!city:step===1?!!film&&!cityData.loading:step===2?!!first&&!!last&&!!start&&!!end&&!filmData.loading&&!calendarData.loading&&!calendarData.error:step===5?!!rangeData.data&&effectiveMatches.length>0&&!rangeData.loading:true;
+  const canContinue=step===0?!!city:step===1?!!film&&!cityData.loading:step===2?!!filmData.data&&!!calendarData.data&&!!first&&!!last&&!!start&&!!end&&!filmData.loading&&!calendarData.loading&&!calendarData.error:step===5?!!film&&!!rangeData.data&&effectiveMatches.length>0&&!rangeData.loading:true;
   async function submit(){
     if(active.current||!film||!city||!canContinue)return;
     const controller=new AbortController();active.current=controller;
