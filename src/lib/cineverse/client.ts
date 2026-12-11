@@ -79,7 +79,23 @@ export async function fetchFilms(
       || $el.find("[data-film-name]").attr("data-film-name")
       || slugToTitle($el.attr("data-slug") ?? "")
       || "";
+    let posterUrl: string | undefined;
+    const posterCandidates = [
+      $el.attr("data-poster"), $el.attr("data-poster-url"), $el.attr("data-image"),
+      ...$el.find("img, [data-src], [data-background-image]").toArray().flatMap(img => {
+        const node = $(img);
+        return [node.attr("data-src"),node.attr("src"),node.attr("data-background-image")];
+      })
+    ];
+    for (const value of posterCandidates) {
+      if (!value) continue;
+      try {
+        const u = new URL(value,"https://www.paribucineverse.com");
+        if (u.protocol === "https:" && /(?:^|\.)(?:marsgate\.tr|paribucineverse\.com)$/.test(u.hostname) && /\/poster\/|\/posters\/|\/afis\//i.test(u.pathname)) {posterUrl=u.href;break;}
+      } catch {}
+    }
     films.set(id, {
+      posterUrl,
       id,
       title,
       presale: ($el.attr("data-presales") ?? "").toLowerCase() === "true",

@@ -14,6 +14,7 @@ export default async function Home() {
     <main className="page">
       <header className="hero">
         <h1>Sinema Bileti Alacağım</h1>
+        <a className="wizard-link" href="/deneyim">Yeni interaktif aramayı dene ↗</a>
         <p className="tag">
           Paribu Cineverse'te şehir, film, gün ve saat aralığına göre{" "}
           <strong>yan yana boş koltukları</strong> tek seferde bulur.
@@ -38,6 +39,7 @@ const globalCss = `
   padding: 2.5rem 1.5rem 4rem;
 }
 .hero { margin-bottom: 2rem; }
+.wizard-link {display:inline-block;margin:.5rem 0 1rem;padding:.65rem .9rem;border:1px solid var(--accent-dim);border-radius:9px;text-decoration:none;}
 .hero h1 {
   font-size: 2.2rem;
   margin: 0 0 .4rem;

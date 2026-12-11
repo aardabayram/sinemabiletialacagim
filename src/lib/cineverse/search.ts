@@ -105,7 +105,7 @@ export async function search(query: SearchQuery, options: { onUpdate?: (result: 
         const seatMap = await fetchSeatMap(st.cinemaCode, st.sessionId, newSession(), query.partySize, query.ticketPreference ?? "any");
         seatMap.orientation = query.orientation ?? "bottom";
         const groups = findAdjacentGroups(seatMap, query.partySize, query.orientation);
-        const preferred = filterGroups(groups, query.rowPreferences, query.seatSides ?? []);
+        const preferred = filterGroups(groups, query.rowPreferences, query.seatSides ?? []).filter(g=>!query.seatZones?.length || query.seatZones.includes(`${g.region}-${g.side}`));
         const ranked = rankGroups(preferred, seatMap, query.rowPreferences, query.orientation);
         resultSessions.push({
           cinema,

@@ -15,6 +15,7 @@ export interface Film {
   id: string;
   title: string;
   presale: boolean;
+  posterUrl?: string;
   releaseDate: string;
   formats: string[];
 }
@@ -104,6 +105,7 @@ export interface SearchQuery {
   partySize: number;
   rowPreferences: RowRegion[];
   seatSides?: SeatSide[];
+  seatZones?: Array<`${RowRegion}-${SeatSide}`>;
   formats?: FormatCombo[];
   hallTypes?: import("./hallTypes").HallType[];
   cinemaIds?: string[];

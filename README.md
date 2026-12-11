@@ -37,6 +37,10 @@ Bütün filtreler çoklu seçimlidir. Hiçbir şey seçmezseniz o filtrede tüm 
 - Sinema ve seans sayısına uygulama kaynaklı bir üst sınır yoktur. Tüm eşleşmeler ve haritalar arka planda sırayla analiz edilir; kullanıcı gerçek ilerlemeyi görür ve tamamlandığında sonuçlar birlikte gösterilir. Orijinal biletleme akışı kullanılır; her haritadan sonra normal çıkış adresi bir kez çağrılır. Bu çağrı sunucu tarafında geçici oturumun kapatıldığını kanıtlamaz. Koltuk seçimi ya da ödeme yapılmaz. Site erişim veya istek kısıtlaması döndürürse tarama durur; diğer seanslar bilinmiyor olarak görünür.
 - MCP yanıtında puan ve fiyatlar da bulunur. Canlı fiyat ve haritalar anlık olup resmî siteden doğrulanmalıdır.
 
+## Yeni arama deneyimi
+
+`/deneyim` adresinde klasik aramadan bağımsız, altı adımlı deneysel arayüz: şehir, afişli film listesi, tarih/saat, kişi sayısı, 9 bölgeli koltuk tercihi, salon/format/sinema filtreleri. Afiş URL'si film verisinden okunur; bulunamazsa film adını gösteren yer tutucu kullanılır. Arama aynı API ve sonuç bileşenini kullanır.
+
 ## Kurulum
 
 Gereksinim: **Node.js 20 veya üstü**.
