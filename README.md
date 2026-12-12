@@ -10,7 +10,7 @@ Paribu Cineverse'te bilet bakmak için seans seans dolaşmaya gerek yok. Kaç ki
 İki şekilde kullanılır:
 
 - **Web arayüzü** (Next.js): formu doldurup aratırsınız.
-- **MCP sunucusu**: Claude Code, Claude Desktop veya MCP destekleyen başka bir istemcide "Cumartesi akşamı Ankara'da Avengers'a 3 kişi gideceğiz, orta sıralarda yer var mı?" diye sorarsınız.
+- **MCP sunucusu**: ChatGPT, Claude, Grok veya bir kodlama ajanına "Cumartesi akşamı Ankara'da Avengers'a 3 kişi gideceğiz, orta sıralarda yer var mı?" diye sorarsınız. Hazır adres sayesinde kurulum gerekmez; sitedeki **Ajanını bağla** butonu kurulum talimatını panoya kopyalar.
 
 ![Adım adım sinema arama deneyimi](docs/arama-akisi.gif)
 
@@ -58,9 +58,38 @@ Tarayıcıda [localhost:3000](http://localhost:3000) adresini açın.
 
 ## MCP sunucusu
 
-MCP sunucusu stdio üzerinden çalışır ve `tsx` ile doğrudan başlatılır.
+### Kurulumsuz: hazır adres
 
-### Claude Code
+Canlı sitede herkese açık bir MCP adresi var (Streamable HTTP, giriş gerektirmez):
+
+```
+https://sinemabiletialacagim.aardabayram.workers.dev/mcp
+```
+
+En kolay yol, sitenin sağ üstündeki **Ajanını bağla** butonu. Butona basınca kurulum talimatı panoya kopyalanır. Bu talimatı bir ajana yapıştırdığınızda:
+
+- **Kodlama ajanları** (Claude Code, Codex, Gemini CLI) kurulumu kendileri yapar.
+- **ChatGPT, Claude ve Grok** gibi sohbet uygulamaları bağlayıcıyı nereye ekleyeceğinizi adım adım anlatır.
+
+Butonun yanındaki ok, her uygulama için ayrı talimatları açar. Elle kurmak isterseniz:
+
+| Uygulama | Nasıl eklenir |
+| --- | --- |
+| Claude (web ve masaüstü) | Ayarlar → Bağlayıcılar → Özel bağlayıcı ekle, adresi yapıştırın. Ücretsiz planda 1 özel bağlayıcı eklenebilir. |
+| ChatGPT | Ayarlar'da Geliştirici modunu açın, yeni bir MCP bağlayıcısı oluşturup adresi yapıştırın. |
+| Grok | [grok.com/connectors](https://grok.com/connectors) → New Connector → Custom, adresi yapıştırın. |
+| Claude Code | `claude mcp add --transport http paribu-cineverse-seats https://sinemabiletialacagim.aardabayram.workers.dev/mcp` |
+| Codex | `codex mcp add paribu-cineverse-seats --url https://sinemabiletialacagim.aardabayram.workers.dev/mcp` |
+| Gemini CLI | `gemini mcp add --transport http paribu-cineverse-seats https://sinemabiletialacagim.aardabayram.workers.dev/mcp` |
+| Cursor | `~/.cursor/mcp.json` içinde `"mcpServers"` altına `"paribu-cineverse-seats": { "url": "https://sinemabiletialacagim.aardabayram.workers.dev/mcp" }` ekleyin. |
+
+ChatGPT'de Geliştirici modunun ve Grok'ta özel bağlayıcıların hangi planlarda açık olduğu değişebilir.
+
+### Kendi bilgisayarında (stdio)
+
+MCP sunucusunu yerelde stdio üzerinden de çalıştırabilirsiniz; `tsx` ile doğrudan başlar.
+
+#### Claude Code
 
 ```bash
 claude mcp add paribu-cineverse-seats -- npx tsx /tam/yol/sinemabiletialacagim/src/mcp/server.ts
@@ -72,7 +101,7 @@ Windows:
 claude mcp add paribu-cineverse-seats -- cmd /c npx tsx C:/tam/yol/sinemabiletialacagim/src/mcp/server.ts
 ```
 
-### Claude Desktop
+#### Claude Desktop
 
 `claude_desktop_config.json` dosyasına ekleyin. Dosya yolunu kendi kurulumunuza göre değiştirin.
 
@@ -156,10 +185,12 @@ Koltuk planına erişmek için geçici bir bilet oturumu oluşturulur; koltuk se
 
 ```text
 src/
-├── app/                 # Next.js arayüzü ve API yolları
-├── components/          # Adım adım arama, sonuçlar ve koltuk haritası
+├── app/                 # Next.js arayüzü, API yolları ve /mcp adresi
+├── components/          # Adım adım arama, sonuçlar, koltuk haritası ve "Ajanını bağla"
 ├── lib/cineverse/       # Veri okuma, keşif, filtreleme ve koltuk analizi
-└── mcp/server.ts        # MCP sunucusu
+└── mcp/
+    ├── createServer.ts  # MCP araçları (stdio ve /mcp ortak kullanır)
+    └── server.ts        # stdio girişi
 scripts/probe.ts         # Terminal araması
 tests/                   # Otomatik testler
 ```
