@@ -1,5 +1,6 @@
 import * as cheerio from "cheerio";
-import { normalizeText } from "./filters";
+import {posterImageUrl} from "./posterUrl";
+import { normalizeText, cinemaCity } from "./filters";
 import { cineverseRequest, newSession, CineverseAccessError, type HttpSession } from "./http";
 import type { AudioLanguage, Cinema, Dimension, Film, SessionDate, Showtime, SeatMap, SeatRow, Seat, TicketPrice, TicketPreference, SeatIssue } from "./types";
 
@@ -11,6 +12,8 @@ interface CinemasResponse {
     Slug: string;
     Address: string;
     City: string;
+    SiteGroupName?: string;
+    SiteGroup?: string | {Name?:string;Title?:string};
     CinemaBranchNo: string;
     VistaCinemaId: string;
     Latitude: string;
@@ -40,7 +43,7 @@ export async function fetchCinemas(
     title: c.Title,
     slug: c.Slug,
     address: c.Address,
-    city: c.City,
+    city: cinemaCity(c.City,c.Address,c.Title,c.SiteGroupName ?? (typeof c.SiteGroup==="string"?c.SiteGroup:c.SiteGroup?.Name??c.SiteGroup?.Title)),
     cinemaBranchNo: c.CinemaBranchNo,
     vistaCinemaId: c.VistaCinemaId,
     latitude: c.Latitude,
@@ -68,18 +71,36 @@ export async function fetchFilms(
   if (res.status !== 200) {
     throw new Error(`films failed: HTTP ${res.status}`);
   }
-  const $ = cheerio.load(res.body);
+  return parseFilms(res.body);
+}
+
+export function parseFilms(html:string):Film[] {
+  const $ = cheerio.load(html);
   const films = new Map<string, Film>();
-  $('[id^="film-"]').each((_, el) => {
+  $('[id^="film-"], .movie-item-card[data-id]').each((_, el) => {
     const $el = $(el);
-    const id = $el.attr("id")?.replace("film-", "") ?? "";
-    if (!id || films.has(id)) return;
+    const id = ($el.attr("data-id") || $el.attr("id")?.replace(/^film-/, "") || "").trim();
+    if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id) && !$el.is('[id^="film-"]')) return;
+    if (!id) return;
     const title = $el.find(".ticket-flow-card-movie-title, .movie-title, h2, h3, h4").first().text().trim()
       || $el.attr("data-film-name")
       || $el.find("[data-film-name]").attr("data-film-name")
       || slugToTitle($el.attr("data-slug") ?? "")
       || "";
+    const posterUrl = extractPoster($el, $);
+    const detailPath = filmDetailPath($el.attr("data-slug")) ?? $el.find("a[href]").toArray().map(a=>filmDetailPath($(a).attr("href"))).find(Boolean) ?? filmSlugPath($el.attr("data-slug"));
+    const previous = films.get(id);
+    if (previous) {
+      if (!previous.posterUrl && posterUrl) previous.posterUrl = posterUrl;
+      if (!previous.detailPath && detailPath) previous.detailPath = detailPath;
+      if (!previous.title && title) previous.title = title;
+      if (!previous.releaseDate) previous.releaseDate = $el.find(".vision-date").first().text().trim();
+      if (!previous.formats.length) previous.formats = ($el.attr("data-movie-format") ?? "").split(",").map(f=>f.trim()).filter(Boolean);
+      return;
+    }
     films.set(id, {
+      posterUrl,
+      detailPath,
       id,
       title,
       presale: ($el.attr("data-presales") ?? "").toLowerCase() === "true",
@@ -88,6 +109,47 @@ export async function fetchFilms(
     });
   });
   return [...films.values()];
+}
+
+export function extractPoster(el: ReturnType<cheerio.CheerioAPI>, $: cheerio.CheerioAPI):string|undefined {
+  const candidates:Array<{value:string,explicit:boolean}>=[];
+  const add=(value:string|undefined,explicit=false)=>{if(value)candidates.push({value,explicit});};
+  const collect=(node:ReturnType<cheerio.CheerioAPI>)=>{
+    const cls=node.attr("class")??"";
+    const semantic=/poster|afis|afiş|movie[-_ ]?(?:img|image)/i.test(cls);
+    for(const key of ["data-poster","data-poster-url","data-poster-image","data-poster-path","data-image","data-image-url","data-img","data-img-src"])add(node.attr(key),key.includes("poster")||semantic);
+    for(const key of ["data-src","data-lazy-src","data-original","src","data-background-image","data-bg","data-background","data-lazy","data-original-src"])add(node.attr(key),semantic);
+    for(const key of ["srcset","data-srcset"]) {
+      for(const item of (node.attr(key)??"").split(","))add(item.trim().split(/\s+/)[0],semantic);
+    }
+    for(const m of (node.attr("style")??"").matchAll(/url\(\s*["']?([^"')]+)["']?\s*\)/gi))add(m[1],semantic);
+  };
+  collect(el);
+  el.find("*").each((_,node)=>collect($(node)));
+  // Real poster directory takes priority over generic image hints.
+  for(const {value} of candidates){
+    const url=posterImageUrl(value);
+    if(url)return url;
+  }
+  for(const {value,explicit} of candidates){
+    const url=posterImageUrl(value,explicit);
+    if(url)return url;
+  }
+  return undefined;
+}
+
+export function filmDetailPath(raw?:string):string|undefined {
+  if(!raw)return undefined;
+  try{
+    const url=new URL(raw,"https://www.paribucineverse.com");
+    if(url.origin!=="https://www.paribucineverse.com"||!(/^\/filmler\/[a-z0-9]+(?:-[a-z0-9]+)*\/?$/i.test(url.pathname)||/^\/(?:[a-z0-9-]+\/)?[a-z0-9-]+-filmi(?:-izle)?\/?$/i.test(url.pathname)))return undefined;
+    return url.pathname;
+  }catch{return undefined;}
+}
+
+export function filmSlugPath(raw?:string):string|undefined {
+  const slug=(raw??"").replace(/^\/+|\/+$/g,"");
+  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(slug)?filmDetailPath("/filmler/"+slug):undefined;
 }
 
 function slugToTitle(slug: string): string {
@@ -150,7 +212,7 @@ export async function fetchShowtimes(
   const showtimes: Showtime[] = [];
   $(".ticket-flow-card-movie-item").each((_, cardEl) => {
     const $card = $(cardEl);
-    const hallTech = $card.find("[data-technologies]").first().attr("data-technologies") ?? undefined;
+    const cardTechnologies = $card.attr("data-technologies") ?? $card.find("[data-technologies]").filter((_, el) => $(el).closest(".ticket-flow-movie-datetime").length === 0).first().attr("data-technologies");
     // Card headers look like "3D - ALTY :", "2D - DUB :", "2D :" or (special halls) "ALTY :".
     const formatLabel = $card.find(".ticket-flow-movie-subtitle").first().text()
       .replace(/\s+/g, " ").replace(/\s*:\s*$/, "").trim();
@@ -165,6 +227,7 @@ export async function fetchShowtimes(
       const cinemaCode = match[1] ?? "";
       const sessionId = match[2] ?? "";
       const time = $el.text().trim();
+      const hallTech = $el.attr("data-technologies") ?? $el.find("[data-technologies]").first().attr("data-technologies") ?? cardTechnologies ?? undefined;
       const dateStr = showtimeKey.slice(0, 8);
       showtimes.push({
         sessionId,

@@ -1,7 +1,8 @@
 import { fetchCinemas, fetchFilms, fetchSessionDates, fetchShowtimes, fetchSeatMap, SeatQueryError } from "./client";
 import { newSession, CineverseAccessError } from "./http";
-import { normalizeText, shiftDate, timeMatches, trSort } from "./filters";
+import { normalizeText, shiftDate, timeMatches, trSort, cityKey, isKnownCity, listCities } from "./filters";
 import { findAdjacentGroups, filterGroups, rankGroups } from "./seatFinder";
+import { matchesHall } from "./hallTypes";
 import type { Cinema, FormatCombo, SearchQuery, SearchResult, SearchResultSession, Showtime } from "./types";
 
 const BASE_URL = "https://www.paribucineverse.com";
@@ -27,13 +28,13 @@ export async function search(query: SearchQuery, options: { onUpdate?: (result: 
 
   // 2. Only cinemas that actually screen this film, narrowed to the city
   const allCinemas = await fetchCinemas(session, [matchedFilm.id]);
-  const cityLower = normalizeText(query.city);
-  const exact = allCinemas.filter(c => normalizeText(c.city) === cityLower);
-  let cinemas = exact.length ? exact : allCinemas.filter(c => normalizeText(c.city).includes(cityLower));
+  const cityLower = cityKey(query.city);
+  const exact = allCinemas.filter(c => cityLower==="istanbul" ? cityKey(c.city).startsWith("istanbul") : cityKey(c.city) === cityLower);
+  let cinemas = exact.length || isKnownCity(query.city) || !cityLower ? exact : allCinemas.filter(c => cityKey(c.city).includes(cityLower));
   if (cinemas.length === 0) {
     throw new Error(
       `"${matchedFilm.title}" ${query.city} için gösterimde değil. Gösterildiği şehirler: ${
-        [...new Set(allCinemas.map((c) => c.city))].sort().join(", ")
+        listCities(allCinemas).join(", ")
       }`,
     );
   }
@@ -78,6 +79,7 @@ export async function search(query: SearchQuery, options: { onUpdate?: (result: 
     const formats = query.formats ?? [];
     const filtered = [...new Map(showtimes.map(s => [s.cinemaCode + ':' + s.sessionId,s])).values()]
       .filter((s) => s.available)
+      .filter((s) => matchesHall(s.hallTech,s.formatLabel,query.hallTypes ?? []))
       .filter((s) => formats.length === 0
         || (s.dimension !== null && s.language !== null
           && formats.includes(`${s.dimension}-${s.language}` as FormatCombo)))
@@ -103,7 +105,7 @@ export async function search(query: SearchQuery, options: { onUpdate?: (result: 
         const seatMap = await fetchSeatMap(st.cinemaCode, st.sessionId, newSession(), query.partySize, query.ticketPreference ?? "any");
         seatMap.orientation = query.orientation ?? "bottom";
         const groups = findAdjacentGroups(seatMap, query.partySize, query.orientation);
-        const preferred = filterGroups(groups, query.rowPreferences, query.seatSides ?? []);
+        const preferred = filterGroups(groups, query.rowPreferences, query.seatSides ?? []).filter(g=>!query.seatZones?.length || query.seatZones.includes(`${g.region}-${g.side}`));
         const ranked = rankGroups(preferred, seatMap, query.rowPreferences, query.orientation);
         resultSessions.push({
           cinema,

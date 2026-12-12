@@ -12,34 +12,40 @@ Paribu Cineverse'te bilet bakmak için seans seans dolaşmaya gerek yok. Kaç ki
 - **Web arayüzü** (Next.js): formu doldurup aratırsınız.
 - **MCP sunucusu**: Claude Code, Claude Desktop veya MCP destekleyen başka bir istemcide "Cumartesi akşamı Ankara'da Avengers'a 3 kişi gideceğiz, orta sıralarda yer var mı?" diye sorarsınız.
 
-![Arayüz](docs/arayuz.png)
+![Adım adım sinema arama deneyimi](docs/arama-akisi.gif)
 
-> Bu proje resmî değildir; Paribu Cineverse ile bir bağlantısı yoktur. Ayrıntılar için [Yasal uyarı](#yasal-uyarı) bölümüne bakın.
+*Gösterim amacıyla bekleme süreleri kısaltılmıştır.*
+
+> Bu proje Paribu Cineverse ile bağlantısı olmayan, bağımsız bir araçtır. Ayrıntılar için [Yasal uyarı](#yasal-uyarı) bölümüne bakın.
 
 ## Özellikler
 
-- **Yan yana koltuk arama:** Aynı sırada, arada boşluk ya da dolu koltuk olmadan N kişilik koltuk grupları bulunur.
-- **Film listesi siteden gelir:** Vizyondaki ve ön satıştaki filmler açılır menüde listelenir, film adı yazmanız gerekmez.
-- **Sıra filtresi (ön / orta / arka):** Perdeye uzaklığa göre belirlenir. Salonun sıraları üçe bölünür, perdeye en yakın üçte bir "ön" sayılır.
-- **Koltuk konumu filtresi (sol / orta / sağ):** Perdeye bakarken soldan sağa üçe bölünür.
-- **Format filtresi:** 2D Altyazılı, 2D Dublaj, 3D Altyazılı, 3D Dublaj. Seçtiğiniz filmde olmayan formatlar pasif görünür.
-- **Sadece filmi gösteren salonlar taranır:** Seçtiğiniz şehirde, seçtiğiniz filmi gösteren salonlara bakılır.
-- **Doğrudan bilet linki:** Her sonuç, sitedeki ilgili seansın bilet adımına götürür.
+- **Şehre göre film seçimi:** Afişli film listesi seçilen şehre göre güncellenir. Ön satıştaki filmler üstte yer alır.
+- **Akıllı takvim:** Satışa açık seans bulunan günler seçilebilir; ön satış günleri işaretlenir. En fazla 7 günlük tarih aralığı belirlenebilir.
+- **Saat aralığı:** Gece yarısını geçen saat aralıkları da desteklenir.
+- **Kişi sayısı ve bilet türü:** 1–12 kişi için tam, öğrenci, sinema günü veya en ucuz genel bilet tercihi.
+- **Koltuk konumu:** Perdeye göre ön, orta ve arka sıralar ile sol, orta ve sağ konumların oluşturduğu dokuz bölgeden çoklu seçim.
+- **Dinamik salon ve format filtreleri:** Seçilen film, şehir, tarih ve saat aralığında bulunan salon türleri, formatlar ve sinemalar gösterilir.
+- **Koltuk analizi:** Aynı sırada yan yana boş koltuklar, çiftli koltuklar, salon haritası ve 0–100 konum puanı.
+- **Sonuçlar:** Seansları puan, fiyat, saat, sinema veya uygun koltuk sayısına göre sıralama. Doğrudan resmî bilet sayfasına bağlantı.
+- **MCP desteği:** Film ve seans keşfi ile koltuk araması web arayüzüyle ortak veri ve arama katmanını kullanır.
 
-Bütün filtreler çoklu seçimlidir. Hiçbir şey seçmezseniz o filtrede tüm seçenekler aranır.
+## Web arayüzü
 
-## Cine Seans güncellemesi
+Arama altı adımda yapılır:
 
-- Türkçe alfabetik şehir ve film listeleri, arama kutuları, Ankara varsayılanı ve seçili şehrin hatırlanması.
-- İlk/son gün (dahil, 7 gün), gece yarısını geçen saat aralığı ve sinema seçimi.
-- Koltuk haritası, fiziksel boşluklar ve çiftli koltuklar, bilet kategorisi, 0–100 konum puanı.
-- Seans kartlarında seçili bilet türünün fiyatı ve puan/fiyat/saat/sinema/uygun koltuk sıralaması.
-- Sinema ve seans sayısına uygulama kaynaklı bir üst sınır yoktur. Tüm eşleşmeler ve haritalar arka planda sırayla analiz edilir; kullanıcı gerçek ilerlemeyi görür ve tamamlandığında sonuçlar birlikte gösterilir. Orijinal biletleme akışı kullanılır; her haritadan sonra normal çıkış adresi bir kez çağrılır. Bu çağrı sunucu tarafında geçici oturumun kapatıldığını kanıtlamaz. Koltuk seçimi ya da ödeme yapılmaz. Site erişim veya istek kısıtlaması döndürürse tarama durur; diğer seanslar bilinmiyor olarak görünür.
-- MCP yanıtında puan ve fiyatlar da bulunur. Canlı fiyat ve haritalar anlık olup resmî siteden doğrulanmalıdır.
+1. Şehir seçin.
+2. Afişlerden filmi seçin.
+3. Tarih ve saat aralığını belirleyin.
+4. Kişi sayısını ve bilet türünü seçin.
+5. Tercih ettiğiniz koltuk bölgelerini işaretleyin.
+6. Salon, format ve sinema filtrelerini belirleyip aramayı başlatın.
+
+Arama sırasında ilerleme gösterilir. Tarama tamamlandığında arama formu yerini sonuçlara bırakır. **Tercihleri düzenle** ile seçimlerinizi değiştirebilirsiniz. İsteğe bağlı filtreleri boş bırakmak tüm seçeneklerin değerlendirilmesini sağlar.
 
 ## Kurulum
 
-Gereksinim: **Node.js 20 veya üstü**.
+Node.js 20 veya üstü gereklidir.
 
 ```bash
 git clone https://github.com/aardabayram/sinemabiletialacagim.git
@@ -48,11 +54,11 @@ npm install
 npm run dev
 ```
 
-Ardından tarayıcıda <http://localhost:3000> adresini açın.
+Tarayıcıda [localhost:3000](http://localhost:3000) adresini açın.
 
 ## MCP sunucusu
 
-MCP sunucusu stdio üzerinden çalışır. Ayrıca derlemeye gerek yoktur, `tsx` ile doğrudan başlar.
+MCP sunucusu stdio üzerinden çalışır ve `tsx` ile doğrudan başlatılır.
 
 ### Claude Code
 
@@ -60,15 +66,15 @@ MCP sunucusu stdio üzerinden çalışır. Ayrıca derlemeye gerek yoktur, `tsx`
 claude mcp add paribu-cineverse-seats -- npx tsx /tam/yol/sinemabiletialacagim/src/mcp/server.ts
 ```
 
-Windows'ta `npx`'i `cmd /c` ile çağırın:
+Windows:
 
-```bash
+```powershell
 claude mcp add paribu-cineverse-seats -- cmd /c npx tsx C:/tam/yol/sinemabiletialacagim/src/mcp/server.ts
 ```
 
 ### Claude Desktop
 
-`claude_desktop_config.json` dosyasına ekleyin:
+`claude_desktop_config.json` dosyasına ekleyin. Dosya yolunu kendi kurulumunuza göre değiştirin.
 
 ```json
 {
@@ -81,122 +87,123 @@ claude mcp add paribu-cineverse-seats -- cmd /c npx tsx C:/tam/yol/sinemabiletia
 }
 ```
 
-Araçları bir istemciye bağlamadan denemek isterseniz MCP Inspector'ı açabilirsiniz:
+MCP Inspector ile denemek için:
 
 ```bash
 npm run mcp:inspect
 ```
 
-### Araçlar
+### MCP araçları
 
-**`find_adjacent_seats`**: Verilen kriterlere uyan seansları ve her seans için önerilen yan yana koltuk gruplarını döndürür.
-
-| Parametre | Tür | Açıklama |
+| Araç | İşlev | Temel parametreler |
 | --- | --- | --- |
-| `city` | metin, **zorunlu** | Şehir adı, kısmi eşleşme yapılır (`Ankara`, `İstanbul`) |
-| `movie` | metin, **zorunlu** | Film adı ya da bir kısmı (`avengers`, `aile arasında`) |
-| `partySize` | 1–12, **zorunlu** | Kişi sayısı |
-| `dates` | `YYYY-MM-DD` listesi | Boş bırakılırsa satıştaki tüm günler |
-| `timeRangeStart`, `timeRangeEnd` | `HH:MM` | En erken ve en geç seans saati. Varsayılan `00:00`–`23:59` |
-| `rowPreferences` | `front`, `middle`, `back` | Perdeye göre sıra bölgesi |
-| `seatSides` | `left`, `center`, `right` | Perdeye bakarken koltuk konumu |
-| `formats` | `2D-altyazili`, `2D-dublaj`, `3D-altyazili`, `3D-dublaj` | Seans formatı |
+| `list_cities` | Şehirler ve sinemaların kimlikleri | — |
+| `list_films` | Şehirdeki filmler ve ön satış bilgisi | `city` |
+| `get_film_availability` | Filme ait sinemalar ve yayınlanmış seans tarihleri | `city`, `movieId` |
+| `list_showtimes` | Satışa açık seanslar, salon türleri ve formatlar | `city`, `movieId`, `first`, `last` |
+| `find_adjacent_seats` | Yan yana koltuk önerileri, fiyatlar ve bilet bağlantıları | `city`, `movie` veya `movieId`, `partySize` |
 
-**`list_cities`**: Salonu olan şehirleri ve her şehirdeki salonları listeler.
+`list_showtimes` en fazla 7 günlük tarih aralığı kabul eder. İsteğe bağlı `timeRangeStart` ve `timeRangeEnd` ile saat filtresi uygulanabilir. Keşif araçları bilet sepeti açmaz.
+
+### Koltuk arama parametreleri
+
+| Parametre | Açıklama |
+| --- | --- |
+| `city` | Şehir veya İstanbul yakası |
+| `movie` / `movieId` | Film adı veya kesin film kimliği; birisi zorunlu |
+| `partySize` | Kişi sayısı (1–12) |
+| `dates` | `YYYY-MM-DD` biçiminde gün listesi; boşsa yayınlanmış günler |
+| `timeRangeStart`, `timeRangeEnd` | `HH:MM`; varsayılan `00:00`–`23:59` |
+| `rowPreferences` | `front`, `middle`, `back` |
+| `seatSides` | `left`, `center`, `right` |
+| `seatZones` | `middle-center`, `back-left` gibi dokuz bölgeden seçim |
+| `hallTypes` | `standard`, `imax`, `4dx`, `screenx`, `premium`, `skybox`, `goldclass`, `starium`, `d-box`, `other` |
+| `formats` | `2D-altyazili`, `2D-dublaj`, `3D-altyazili`, `3D-dublaj` |
+| `cinemaIds` | Sinema kimlikleri |
+| `ticketPreference` | `full`, `student`, `cinema-day`, `any` |
+| `orientation` | Koltuk planındaki perde konumu: `bottom` (varsayılan) veya `top` |
 
 Örnek istek:
 
-> Yarın 19:00 ile 23:00 arasında Ankara'da Avengers'a 3 kişi gideceğiz. 3D altyazılı olsun, orta ya da arka sıralarda, ortaya yakın yer var mı?
+> Cumartesi Ankara'da saat 18.00'den sonra iki kişi altyazılı bir filme gitmek istiyoruz. Orta sıralarda yan yana boş koltukları ve bilet fiyatlarını bul.
 
 ## Terminalden deneme
-
-Arayüz ya da MCP istemcisi olmadan uçtan uca hızlı bir test:
 
 ```bash
 npm run probe -- --city Ankara --movie avengers --party 2 --from 18:00 --to 23:59 --pref middle --pref back
 ```
 
-Şehirleri listelemek için `npm run probe -- --list-cities` komutunu kullanın.
+Şehirleri listelemek için `npm run probe -- --list-cities` kullanın.
 
 ## Nasıl çalışır?
 
-Paribu Cineverse'in herkese açık, belgelenmiş bir API'si yok. Araç, sitenin kendi arayüzünün kullandığı uç noktaları çağırır:
+Paribu Cineverse'in belgelenmiş, herkese açık bir API'si bulunmadığından araç web sitesinin kendi arayüzündeki uç noktaları kullanır:
 
-1. `POST /Film/GetAllowedSalesFilmsByFilterView`: Satıştaki filmler.
-2. `POST /Cinema/GetCinemaListsByFilter`: Salonlar. Filme göre süzülür, sonra şehre göre daraltılır.
-3. `POST /Film/GetFilmSessionDatesView`: Filmin o salondaki gösterim günleri.
-4. `POST /Film/GetFilmSessionsView`: Seans saatleri ve formatları (`3D - ALTY`, `2D - DUB` gibi).
-5. Bilet adımı sayfası: Geçici oturum kimliği ve CSRF token'ı alınır.
-6. `POST /Ticketing/AddTicketWithConcession` (form-urlencoded): Koltuk planını açabilmek için bu geçici oturuma istenen kişi sayısında bilet eklenir. Koltuk seçilmez.
-7. `POST /Ticketing/BookingSeat`: Koltuk planı HTML tablo olarak gelir.
+| Uç nokta | Kullanım |
+| --- | --- |
+| `/Film/GetAllowedSalesFilmsByFilterView` | Satıştaki filmler |
+| `/Cinema/GetCinemaListsByFilter` | Sinemalar |
+| `/Film/GetFilmSessionDatesView` | Gösterim günleri |
+| `/Film/GetFilmSessionsView` | Seans saatleri ve formatları |
+| `/Ticketing/AddTicketWithConcession` | Koltuk planına erişim için geçici bilet oturumu |
+| `/Ticketing/BookingSeat` | Koltuk planı |
 
-Koltuk planı ayrıştırıldıktan sonra her sırada ardışık boş koltuk pencereleri aranır. Bulunan gruplar sıraya ve konuma göre sınıflandırılır, filtrelenir, sıranın ortasına yakın olanlar öne alınır.
+Film ve seans keşfinde kısa süreli önbellek kullanılır. Nihai koltuk araması seansları yeniden kontrol eder. Koltuk planından aynı sıradaki ardışık boş koltuk grupları çıkarılır, tercihlere göre filtrelenir ve konum puanıyla sıralanır.
 
-Site koltuk planını tarayıcıda 180° döndürülmüş olarak çiziyor. Ön/arka ve sol/sağ hesabı, sitenin perdeyle birlikte çizdiği gerçek plan üzerinden doğrulanmıştır: perdeye en yakın sıra "ön", perdeye bakarken sağdaki koltuklar "sağ" sayılır.
+Koltuk planına erişmek için geçici bir bilet oturumu oluşturulur; koltuk seçimi veya ödeme yapılmaz. Her haritadan sonra normal çıkış adresi çağrılır, ancak bu çağrının sunucu tarafındaki geçici oturumu kapattığı doğrulanmış değildir. Site erişim veya istek kısıtlaması döndürürse tarama durur.
 
 ## Proje yapısı
 
-```
+```text
 src/
-├── lib/cineverse/
-│   ├── types.ts        # Ortak tipler
-│   ├── http.ts         # fetch sarmalayıcısı (çerez + CSRF)
-│   ├── cookies.ts      # Basit çerez kavanozu
-│   ├── client.ts       # Uç nokta çağrıları ve HTML ayrıştırma
-│   ├── seatFinder.ts   # Yan yana grup bulma, sıra/konum sınıflandırma, sıralama
-│   └── search.ts       # Tüm akışı yöneten arama
-├── mcp/server.ts       # MCP sunucusu (stdio)
-├── app/                # Next.js App Router: sayfa ve /api/search
-└── components/         # Arama formu ve sonuç listesi
-scripts/probe.ts        # Terminalden uçtan uca test
+├── app/                 # Next.js arayüzü ve API yolları
+├── components/          # Adım adım arama, sonuçlar ve koltuk haritası
+├── lib/cineverse/       # Veri okuma, keşif, filtreleme ve koltuk analizi
+└── mcp/server.ts        # MCP sunucusu
+scripts/probe.ts         # Terminal araması
+tests/                   # Otomatik testler
 ```
 
-## Komutlar
+## Geliştirme komutları
 
-| Komut | Ne yapar |
+| Komut | Açıklama |
 | --- | --- |
-| `npm run dev` | Web arayüzünü geliştirme modunda başlatır |
+| `npm run dev` | Yerel web sunucusu |
 | `npm run build` / `npm start` | Üretim derlemesi ve sunucusu |
-| `npm run preview` | Uygulamayı Cloudflare Workers ortamında yerelde çalıştırır |
-| `npm run deploy` | Cloudflare Workers'a deploy eder |
-| `npm run mcp` | MCP sunucusunu stdio'da başlatır |
-| `npm run mcp:inspect` | MCP sunucusunu MCP Inspector ile açar |
-| `npm run probe -- ...` | Terminalden arama yapar |
-| `npm run typecheck` | TypeScript tip kontrolü |
+| `npm run typecheck` | TypeScript kontrolü |
+| `npx tsx --test tests/*.test.ts` | Otomatik testler |
+| `npm run mcp` | MCP sunucusu |
+| `npm run mcp:inspect` | MCP Inspector |
+| `npm run preview` | Cloudflare yerel önizlemesi |
+| `npm run deploy` | Cloudflare Workers'a dağıtım |
 
-## Cloudflare'e deploy
+## Cloudflare Workers
 
-Uygulama [OpenNext](https://opennext.js.org/cloudflare) ile Cloudflare Workers'a çıkar:
+[OpenNext](https://opennext.js.org/cloudflare) ile dağıtım yapılabilir:
 
 ```bash
 npx wrangler login
 npm run deploy
 ```
 
-Deploy bittiğinde `https://sinemabiletialacagim.<hesabınız>.workers.dev` adresinde yayında olur. Bilmeniz gerekenler:
-
-- `wrangler` **Node.js 22.19 veya üstünü** ister.
-- **Ücretli Workers planı önerilir.** Ücretsiz planda bir istek içinden en fazla 50 dış istek atılabiliyor ve istek başına 10 ms işlemci süresi var. Bir arama bu sınırları aşabilir.
-- **Analitik scripti:** `src/app/layout.tsx` içinde bu sitenin DataFast analitik scripti var. Kendi deploy'unuzda bu satırı silin ya da kendi kimliğinizle değiştirin.
+Wrangler için Node.js 22.19 veya üstü gerekebilir. Barındırma sağlayıcısının süre ve dış istek sınırları çok sayıda seansın taranmasını etkileyebilir. Kendi dağıtımınızda `src/app/layout.tsx` içindeki analitik betiğini kaldırın veya kendi kimliğinizle değiştirin.
 
 ## Sınırlamalar
 
-- **Resmî bir API değil.** Site yapısını değiştirirse araç bozulabilir.
-- **Tarama sırayla yapılır.** Her seansın koltuk planı için 3 istek gider. Çok sayıda salon ve seans taramak birkaç saniyeden uzun sürebilir. Web arayüzü arama sırasında ilerlemeyi, bitince sonuçları gösterir; Durdur düğmesi sonraki sepetlerin açılmasını durdurur. Barındırma sağlayıcısının süre ve istek sınırları geçerlidir.
-- **Özel salonlarda format bilgisi eksik.** ScreenX gibi salonlarda seans etiketinde 2D/3D yazmıyor. Format filtresi seçiliyken bu seanslar sonuçlara girmez.
-- **Şehir adları tutarsız.** Site aynı şehri farklı yazımlarla listeleyebiliyor (`İstanbul`, `İSTANBUL`, `Istanbul/Anadolu` gibi).
-- **Bölgeler yaklaşık.** Ön/orta/arka ve sol/orta/sağ, salonun sıra ve sütun sayısının üçe bölünmesiyle belirlenir.
+- Cineverse'in arayüzü değişirse veri okuma işlemleri etkilenebilir. Afiş bulunamadığında film adı gösterilir.
+- Seanslar sırayla taranır. Çok sayıda seans daha uzun sürebilir. Durdur düğmesi yeni sorguları durdurur; devam eden istek anında sonlanmayabilir.
+- Özel salonlarda format bilgileri eksik olabilir. Bu nedenle belirli format filtreleri bazı seansları dışarıda bırakabilir.
+- Koltuk bölgeleri ve konum puanı salon planından hesaplanan yaklaşık değerlerdir.
+- Bilet fiyatları ve koltuk müsaitliği anlık değişebilir; satın almadan önce resmî sitede doğrulanmalıdır.
 
 ## Yasal uyarı
 
-Bu proje Paribu Cineverse, Paribu veya Mars Entertainment ile bağlantılı değildir ve onlar tarafından onaylanmamıştır. "Paribu Cineverse" adı yalnızca aracın hangi siteyle çalıştığını belirtmek için kullanılır.
+Bu proje Paribu Cineverse, Paribu veya Mars Entertainment ile bağlantılı değildir ve bu kuruluşlar tarafından onaylanmamıştır.
 
 Araç, sitenin herkese açık sayfalarında zaten görünen bilgileri okur. Koltuk seçmez, rezervasyon ya da ödeme yapmaz. Kullanırken sitenin kullanım koşullarına uymak ve sunuculara makul sayıda istek göndermek kullanıcının sorumluluğundadır. Bilet satın almak için her zaman resmî siteyi kullanın.
 
-## Katkı
+## Katkı ve lisans
 
-Hata bildirimleri ve pull request'ler memnuniyetle karşılanır. Göndermeden önce `npm run typecheck` komutunun temiz geçtiğinden emin olun. Site yapısı değiştiği için bir şey bozulduysa, hangi adımın ve hangi uç noktanın etkilendiğini issue'ya yazmanız işi çok hızlandırır.
-
-## Lisans
+Hata bildirimleri ve pull request'ler açıktır. Değişikliklerden önce tip kontrolünü ve otomatik testleri çalıştırın.
 
 [MIT](LICENSE)
