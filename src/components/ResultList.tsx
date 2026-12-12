@@ -1,8 +1,10 @@
 "use client";
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { trSort } from "@/lib/cineverse/filters";
 import { seatBlocks } from "@/lib/cineverse/seatLayout";
 import { hallLabels } from "@/lib/cineverse/hallTypes";
+import { EMPTY_FILTERS, activeFilterCount, filterOptions, matchesSessionFilters, matchesShowtimeFilters, pruneFilters, sessionKey as keyOf, sessionPrice } from "@/lib/cineverse/resultFilters";
+import ResultFilterBar from "./ResultFilters";
 import type { SearchResult, SearchResultSession, Showtime } from "@/lib/cineverse/types";
 
 interface Props {
@@ -28,16 +30,23 @@ function formatName(st: Showtime): string {
 
 export default function ResultList({ result }: Props) {
   const [sort,setSort] = useState("score");
-  const price = (s: SearchResultSession) => s.seatMap.ticketPrices?.find(t => t.name === s.seatMap.ticketName)?.price ?? Infinity;
+  const [rawFilters,setFilters] = useState(EMPTY_FILTERS);
+  const options = useMemo(() => filterOptions(result), [result]);
+  // Sonuç değişirse artık var olmayan seçenekler seçimden düşer.
+  const filters = useMemo(() => pruneFilters(rawFilters, options), [rawFilters, options]);
+  const filtering = activeFilterCount(filters) > 0;
+  const sessions = result.sessions.filter(s => matchesSessionFilters(s, filters));
+  const price = (s: SearchResultSession) => sessionPrice(s) ?? Infinity;
   const chronological = (a: SearchResultSession,b: SearchResultSession) => a.showtime.showtimeKey.localeCompare(b.showtime.showtimeKey) || trSort(a.cinema.title,b.cinema.title);
-  const withSeats = result.sessions.filter((s) => s.suggestedGroups.length > 0).sort((a,b) => (sort === "score" ? (b.suggestedGroups[0]?.score ?? 0)-(a.suggestedGroups[0]?.score ?? 0) : sort === "free" ? b.seatMap.availableSeats-a.seatMap.availableSeats : sort === "price" ? price(a)-price(b) : sort === "cinema" ? trSort(a.cinema.title,b.cinema.title) : 0) || chronological(a,b));
-  const withoutSeats = result.sessions.filter((s) => s.suggestedGroups.length === 0).sort(chronological);
-  const keyOf = (s: {showtime:Showtime}) => s.showtime.cinemaCode+":"+s.showtime.sessionId;
+  const withSeats = sessions.filter((s) => s.suggestedGroups.length > 0).sort((a,b) => (sort === "score" ? (b.suggestedGroups[0]?.score ?? 0)-(a.suggestedGroups[0]?.score ?? 0) : sort === "free" ? b.seatMap.availableSeats-a.seatMap.availableSeats : sort === "price" ? price(a)-price(b) : sort === "cinema" ? trSort(a.cinema.title,b.cinema.title) : 0) || chronological(a,b));
+  const withoutSeats = sessions.filter((s) => s.suggestedGroups.length === 0).sort(chronological);
   const mapped = new Set(result.sessions.map(keyOf));
-  const unscanned = (result.matches ?? []).filter(s => !mapped.has(keyOf(s)));
+  const unscanned = (result.matches ?? []).filter(s => !mapped.has(keyOf(s)) && matchesShowtimeFilters(s, filters));
   const issues = new Map((result.seatIssues ?? []).map(issue => [issue.sessionKey,issue]));
   const unavailable = unscanned.filter(s => ["insufficient","ticket-unavailable"].includes(issues.get(keyOf(s))?.kind ?? ""));
   const unresolved = unscanned.filter(s => !unavailable.includes(s));
+  const shown = withSeats.length + withoutSeats.length + unscanned.length;
+  const allWithSeats = result.sessions.filter(s => s.suggestedGroups.length > 0).length;
 
   return (
     <section className="results">
@@ -45,16 +54,20 @@ export default function ResultList({ result }: Props) {
         <h2>{result.movieTitle}</h2>
         <p>
           {result.partySize} kişi için{" "}
-          <strong>{withSeats.length}</strong> seansta yan yana koltuk bulundu.{" "}
+          <strong>{withSeats.length}</strong>{filtering && ` (filtresiz ${allWithSeats})`} seansta yan yana koltuk bulundu.{" "}
           <span className="dim">({result.sessions.length} harita alındı / {result.matchedSessions ?? result.sessions.length} eşleşen seans)</span>
         </p>
       </header>
+      <ResultFilterBar options={options} filters={filters} onChange={setFilters} shown={shown} />
       <label className="sort">Sırala <select value={sort} onChange={e => setSort(e.target.value)}><option value="score">Koltuk puanı</option><option value="time">Tarih ve saat</option><option value="free">Uygun koltuk sayısı</option><option value="price">Bilet fiyatı</option><option value="cinema">Sinema adı</option></select></label>
       {result.scanStopped && <p role="status" className="dim">{result.scanStopped}</p>}
       {unavailable.length > 0 && <p className="dim">{unavailable.length} seansta seçilen bilet türü veya kişi sayısı karşılanamadı.</p>}
       {unresolved.length > 0 && <p className="dim">{unresolved.length} seansın koltuk durumu doğrulanamadı.</p>}
 
-      {withSeats.length === 0 && withoutSeats.length === 0 && unscanned.length === 0 && (
+      {shown === 0 && filtering && (
+        <div className="empty" role="status">Bu filtrelerle eşleşen seans yok.<br /><button type="button" className="plan-open empty-clear" onClick={() => setFilters(EMPTY_FILTERS)}>Filtreleri temizle</button></div>
+      )}
+      {shown === 0 && !filtering && (
         <div className="empty">Verilen kriterlere uyan seans yok. Saat aralığını genişletmeyi veya tarihi değiştirmeyi deneyin.</div>
       )}
 
@@ -205,6 +218,7 @@ const css = `
   text-align: center;
   color: var(--text-dim);
 }
+.empty-clear { margin-top:.9rem; }
 .grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
