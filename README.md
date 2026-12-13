@@ -28,6 +28,7 @@ Paribu Cineverse'te bilet bakmak için seans seans dolaşmaya gerek yok. Kaç ki
 - **Dinamik salon ve format filtreleri:** Seçilen film, şehir, tarih ve saat aralığında bulunan salon türleri, formatlar ve sinemalar gösterilir.
 - **Koltuk analizi:** Aynı sırada yan yana boş koltuklar, çiftli koltuklar, salon haritası ve 0–100 konum puanı.
 - **Sonuçlar:** Seansları puan, fiyat, saat, sinema veya uygun koltuk sayısına göre sıralama. Doğrudan resmî bilet sayfasına bağlantı.
+- **Sonuç filtreleri:** Tarama bittikten sonra sinema, gün, saat, format, salon türü, fiyat ve koltuk puanına göre listeyi yeniden tarama yapmadan daraltma.
 - **MCP desteği:** Film ve seans keşfi ile koltuk araması web arayüzüyle ortak veri ve arama katmanını kullanır.
 
 ## Web arayüzü
